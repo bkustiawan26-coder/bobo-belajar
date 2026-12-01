@@ -98,11 +98,11 @@ func _ready() -> void:
 	await wait(20)
 	await snap("16_perpustakaan")
 	main.exit_building("library")
-	p.teleport(Vector3(0, 0.2, 24), 0.0)
+	p.teleport(Vector3(0, 0.2, 6), 0.0)
 	p.yaw.rotation.y = 0.0
-	p.pitch.rotation.x = deg_to_rad(-24)
+	p.pitch.rotation.x = deg_to_rad(-26)
 	p.set_zoom(8.0)
-	p.arm.spring_length = 26.0
+	p.arm.spring_length = 22.0
 	await wait(20)
 	await snap("17_kampus_atas")
 	get_tree().quit()

@@ -20,6 +20,10 @@ func _ready() -> void:
 	campus.quality = Game.quality
 	campus.build()
 	campus.entered_area.connect(_on_area)
+	var amb := Ambience.new()
+	amb.name = "Ambience"
+	add_child(amb)
+	amb.setup(campus)
 	for k in campus.interiors:
 		(campus.interiors[k]["node"] as Node3D).visible = false
 	player = Player.new()

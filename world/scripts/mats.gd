@@ -165,10 +165,10 @@ static func grass() -> StandardMaterial3D:
 	return textured("grass", _noise_tex("grass", 256, 0.035, [[0.0, Color("#3f8a3a")], [0.45, Color("#5aa846")], [0.8, Color("#79bf55")], [1.0, Color("#93cc63")]]), 0.08, 0.95)
 
 static func paving() -> StandardMaterial3D:
-	return textured("paving", _noise_tex("paving", 256, 0.06, [[0.0, Color("#b8a58c")], [0.08, Color("#d9c9b0")], [0.6, Color("#e7dac4")], [1.0, Color("#efe5d3")]], 1, FastNoiseLite.TYPE_CELLULAR, true), 0.45, 0.85)
+	return textured("paving", _noise_tex("paving", 256, 0.06, [[0.0, Color("#9e8a70")], [0.08, Color("#c4b296")], [0.6, Color("#d2c2a7")], [1.0, Color("#dccdb3")]], 1, FastNoiseLite.TYPE_CELLULAR, true), 0.45, 0.85)
 
 static func path_stone() -> StandardMaterial3D:
-	return textured("pathstone", _noise_tex("pathstone", 256, 0.09, [[0.0, Color("#9aa3ad")], [0.1, Color("#c9cfd4")], [1.0, Color("#e2e5e7")]], 1, FastNoiseLite.TYPE_CELLULAR, true), 0.5, 0.85)
+	return textured("pathstone", _noise_tex("pathstone", 256, 0.09, [[0.0, Color("#8a939c")], [0.1, Color("#b4bbc2")], [1.0, Color("#cdd2d6")]], 1, FastNoiseLite.TYPE_CELLULAR, true), 0.5, 0.85)
 
 static func wood(c: Color = Color("#b07a4a")) -> StandardMaterial3D:
 	return textured("wood%s" % c.to_html(), _noise_tex("wood%s" % c.to_html(), 128, 0.02, [[0.0, c.darkened(0.25)], [0.5, c], [1.0, c.lightened(0.12)]], 2), 0.6, 0.7)

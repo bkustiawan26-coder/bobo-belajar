@@ -70,8 +70,9 @@ func _environment() -> void:
 	sky.sky_material = sm
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.45
-	e.ambient_light_sky_contribution = 0.75
+	e.ambient_light_color = Color("#d9dee6")
+	e.ambient_light_energy = 0.5
+	e.ambient_light_sky_contribution = 0.5
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.0
 	e.tonemap_white = 6.0
@@ -87,7 +88,7 @@ func _environment() -> void:
 	add_child(env)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-47, -38, 0)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.2
 	sun.light_color = Color("#fff1d8")
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
