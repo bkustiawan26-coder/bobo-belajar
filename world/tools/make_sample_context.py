@@ -57,5 +57,6 @@ if __name__ == "__main__":
     ctx = build(grade, start)
     if "--autotest" in sys.argv:
         ctx["autotest"] = True
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(ctx, ensure_ascii=False), encoding="utf-8")
     print(out, sum(len(s["topics"]) for s in ctx["subjects"]), out.stat().st_size)
