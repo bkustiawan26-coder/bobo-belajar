@@ -114,3 +114,103 @@ static func area(parent: Node, size: Vector3, pos: Vector3) -> Area3D:
 	a.monitoring = true
 	parent.add_child(a)
 	return a
+
+static var _bmeshes: Dictionary = {}
+
+static func _poly(st: SurfaceTool, pts: Array) -> void:
+	var c := Vector3.ZERO
+	for p in pts:
+		c += p
+	c /= pts.size()
+	var n: Vector3 = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+	if n.dot(c) < 0:
+		pts.reverse()
+		n = -n
+	for i in range(1, pts.size() - 1):
+		st.set_normal(n)
+		st.set_uv(Vector2(pts[0].x + pts[0].z, pts[0].y))
+		st.add_vertex(pts[0])
+		st.set_normal(n)
+		st.set_uv(Vector2(pts[i + 1].x + pts[i + 1].z, pts[i + 1].y))
+		st.add_vertex(pts[i + 1])
+		st.set_normal(n)
+		st.set_uv(Vector2(pts[i].x + pts[i].z, pts[i].y))
+		st.add_vertex(pts[i])
+
+static func bevel_mesh(size: Vector3, r: float) -> ArrayMesh:
+	var key := "%s|%.3f" % [str(size), r]
+	if _bmeshes.has(key):
+		return _bmeshes[key]
+	var h := size / 2.0
+	r = min(r, min(h.x, min(h.y, h.z)) * 0.9)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var X := func(sx, sy, sz): return Vector3(sx * h.x, sy * (h.y - r), sz * (h.z - r))
+	var Y := func(sx, sy, sz): return Vector3(sx * (h.x - r), sy * h.y, sz * (h.z - r))
+	var Z := func(sx, sy, sz): return Vector3(sx * (h.x - r), sy * (h.y - r), sz * h.z)
+	for s in [-1, 1]:
+		_poly(st, [X.call(s, -1, -1), X.call(s, 1, -1), X.call(s, 1, 1), X.call(s, -1, 1)])
+		_poly(st, [Y.call(-1, s, -1), Y.call(1, s, -1), Y.call(1, s, 1), Y.call(-1, s, 1)])
+		_poly(st, [Z.call(-1, -1, s), Z.call(1, -1, s), Z.call(1, 1, s), Z.call(-1, 1, s)])
+	for a in [-1, 1]:
+		for b in [-1, 1]:
+			_poly(st, [X.call(a, b, -1), X.call(a, b, 1), Y.call(a, b, 1), Y.call(a, b, -1)])
+			_poly(st, [X.call(a, -1, b), X.call(a, 1, b), Z.call(a, 1, b), Z.call(a, -1, b)])
+			_poly(st, [Y.call(-1, a, b), Y.call(1, a, b), Z.call(1, a, b), Z.call(-1, a, b)])
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				_poly(st, [X.call(sx, sy, sz), Y.call(sx, sy, sz), Z.call(sx, sy, sz)])
+	var m := st.commit()
+	_bmeshes[key] = m
+	return m
+
+static func bbox(parent: Node, size: Vector3, pos: Vector3, material: Material, bevel: float = 0.06, collide: bool = false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = bevel_mesh(size, bevel)
+	mi.position = pos
+	mi.material_override = material
+	parent.add_child(mi)
+	if collide:
+		solid(parent, size, pos)
+	return mi
+
+static func blob(parent: Node, radius: float, pos: Vector3, strength: float = 0.38) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(radius * 2.0, radius * 2.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.rotation.x = -PI / 2
+	mi.position = pos + Vector3(0, 0.02, 0)
+	mi.material_override = Mats.blob(strength)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+static func blobby_sphere(radius: float, seed_v: int, segments: int = 10, jitter: float = 0.18) -> ArrayMesh:
+	var key := "blobby|%.2f|%d|%d" % [radius, seed_v, segments]
+	if _bmeshes.has(key):
+		return _bmeshes[key]
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = segments
+	sm.rings = max(4, segments / 2)
+	var arrays := sm.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_v
+	noise.frequency = 1.2 / radius
+	for i in verts.size():
+		var v := verts[i]
+		var k := 1.0 + noise.get_noise_3dv(v) * jitter
+		verts[i] = v * k
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var st := SurfaceTool.new()
+	st.create_from(am, 0)
+	st.generate_normals()
+	var out := st.commit()
+	_bmeshes[key] = out
+	return out

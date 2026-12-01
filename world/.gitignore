@@ -2,3 +2,4 @@
 build/
 shots/
 *.import
+dev/sample_context.json

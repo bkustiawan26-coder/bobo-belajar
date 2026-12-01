@@ -66,6 +66,7 @@ jobs:
           echo "GODOT=/tmp/godot/Godot_v4.4.1-stable_linux.x86_64" >> $GITHUB_ENV
       - name: Konteks contoh dari bundel materi
         run: |
+          mkdir -p build
           python3 tools/make_sample_context.py 4
           python3 tools/make_sample_context.py 4 build/emu-context.json --autotest
       - name: Import proyek
