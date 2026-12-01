@@ -8,6 +8,9 @@ func snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	var ign := FileAccess.open(ProjectSettings.globalize_path(out_dir) + "/.gdignore", FileAccess.WRITE)
+	if ign:
+		ign.close()
 	img.save_png("%s/%s.png" % [ProjectSettings.globalize_path(out_dir), name])
 	print("shot ", name)
 

@@ -9,6 +9,7 @@ import '../../core/persona.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../world/world_bridge.dart';
 import 'belajar_tab.dart';
 import 'home_tab.dart';
 import 'latihan_tab.dart';
@@ -104,6 +105,15 @@ class _ChildScaffoldState extends State<_ChildScaffold> {
     final grade = context.read<AppState>().child!.grade;
     Speech.instance.configure(grade);
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => _maybeBreak());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        WorldBridge.importPending(context.read<AppState>()).then((n) {
+          if (n > 0 && mounted) {
+            context.read<AppState>().refresh();
+          }
+        });
+      }
+    });
   }
 
   @override

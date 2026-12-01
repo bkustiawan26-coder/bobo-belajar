@@ -14,6 +14,8 @@ enum AppMode { loading, setup, profiles, child, parent }
 const uuidGen = Uuid();
 
 class AppState extends ChangeNotifier {
+  void refresh() => notifyListeners();
+
   AppState({LocalDb? db, LocalStore? store, Future<Content> Function()? contentLoader})
       : db = db ?? LocalDb(),
         _store = store,

@@ -53,7 +53,9 @@ def build(grade: int, start_topic: int = 0) -> dict:
 if __name__ == "__main__":
     grade = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "world/dev/sample_context.json"
-    start = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    start = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 0
     ctx = build(grade, start)
+    if "--autotest" in sys.argv:
+        ctx["autotest"] = True
     out.write_text(json.dumps(ctx, ensure_ascii=False), encoding="utf-8")
     print(out, sum(len(s["topics"]) for s in ctx["subjects"]), out.stat().st_size)

@@ -25,7 +25,7 @@ class BoboApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'BOBO Belajar',
+      title: 'BOBO Belajar 3D',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: const _Root(),

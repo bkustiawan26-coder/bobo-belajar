@@ -69,6 +69,9 @@ func _on_area(key: String) -> void:
 		hud.show_area(str(Game.building(key).get("title", "")))
 
 func _route_start() -> void:
+	if bool(Game.context.get("autotest", false)):
+		_autotest()
+		return
 	var st := Game.start_target()
 	var tid := int(st.get("topic_id", 0))
 	if tid > 0:
@@ -84,6 +87,32 @@ func _route_start() -> void:
 		return
 	if OS.get_environment("BOBO_WORLD_TOUR") == "":
 		guide_intro()
+
+func _autotest() -> void:
+	Bridge.send("autotest", {"stage": "start"})
+	player.move_input = Vector2(0, -1)
+	await get_tree().create_timer(2.0).timeout
+	player.move_input = Vector2.ZERO
+	player.toggle_camera()
+	await get_tree().create_timer(1.0).timeout
+	player.toggle_camera()
+	var topic := {}
+	for s in Game.subjects_in("math"):
+		for tp in s.get("topics", []):
+			if typeof(tp.get("unit")) == TYPE_DICTIONARY and not (tp["unit"] as Dictionary).is_empty():
+				if topic.is_empty() or Teaching.is_fraction_topic(tp):
+					topic = tp
+		if not topic.is_empty():
+			break
+	if not topic.is_empty():
+		lesson_ui.auto = true
+		start_lesson(topic, "math")
+		while lesson_active():
+			await get_tree().process_frame
+	Bridge.send("autotest", {"stage": "done", "fps": Engine.get_frames_per_second(), "static_memory": OS.get_static_memory_usage(), "video_memory": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)})
+	Game.flush_profile()
+	await get_tree().create_timer(2.0).timeout
+	Bridge.finish("autotest")
 
 func guide_intro() -> void:
 	var d: Dictionary = Game.profile.get("daily", {})

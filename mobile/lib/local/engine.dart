@@ -33,7 +33,19 @@ const Map<String, String> stateLabels = {
 };
 const Map<String, int> kindOrder = {'practice': 0, 'foundation': 1, 'evidence': 2, 'next': 3, 'maintain': 4};
 const Map<String, String> kindLabel = {'practice': 'Latih lagi', 'foundation': 'Perkuat pondasi', 'evidence': 'Kumpulkan bukti', 'next': 'Topik berikutnya', 'maintain': 'Pertahankan'};
-const List<String> dataCollections = ['children', 'attempts', 'progress', 'reviews', 'sessions', 'activity', 'recs', 'tutor'];
+const List<String> dataCollections = ['children', 'attempts', 'progress', 'reviews', 'sessions', 'activity', 'recs', 'tutor', 'world_events', 'world_profiles', 'world_results'];
+const int worldContract = 1;
+const Map<String, String> worldBuildings = {
+  'Matematika': 'math',
+  'IPAS': 'science',
+  'IPA': 'science',
+  'Bahasa Indonesia': 'language',
+  'Bahasa Inggris': 'language',
+  'Bahasa Sunda': 'language',
+  'IPS': 'social',
+  'Pendidikan Pancasila': 'social',
+};
+const Set<String> worldGradable = {'mc', 'tf', 'fill', 'multi'};
 const List<String> _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 Json _j(Object? v) => v == null ? <String, dynamic>{} : Map<String, dynamic>.from(v as Map);
@@ -476,6 +488,205 @@ class LocalEngine {
     }
   }
 
+  String _dayKey(DateTime d) {
+    final l = d.toLocal();
+    return '${l.year.toString().padLeft(4, '0')}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<Json> worldContext(Json c, {int? topicId, String? building}) async {
+    final childId = c['id'] as String;
+    final grade = _grade(c);
+    final allowed = allowedTopicIds(grade);
+    final hidden = hiddenTopicIds(c);
+    final m = {for (final x in await mastery(c)) _i(x['topic_id']): x};
+    final progress = await _col('progress');
+    final subjects = <Json>[];
+    for (final sub in content.subjectsOfGrade(grade)) {
+      if (hidesSubject(c, sub)) {
+        continue;
+      }
+      final topics = <Json>[];
+      for (final ch in content.chaptersOfSubject(_i(sub['id']))) {
+        for (final t in content.topicsOfChapter(_i(ch['id']))) {
+          final tid = _i(t['id']);
+          if (!allowed.contains(tid) || hidden.contains(tid)) {
+            continue;
+          }
+          final l = content.lessonForTopic(tid);
+          final mx = m[tid];
+          final recent = mx == null ? 0 : _i(mx['recent_total']);
+          final mastery = recent == 0 ? 0.0 : _i(mx!['recent_correct']) / recent;
+          Json unit = {};
+          if (l != null) {
+            unit = {
+              'lesson': {'id': l['id'], 'title': l['title'], 'blocks': l['blocks']},
+              'questions': [
+                for (final qq in content.questionsOfTopic(tid))
+                  if (content.isPractice(qq) && worldGradable.contains(qq['type'])) qq,
+              ],
+            };
+          }
+          topics.add({
+            'id': tid, 'title': t['title'], 'chapter': ch['title'], 'semester': ch['semester'] ?? 1, 'mastery': mastery, 'state': mx?['state'] ?? 'not_started',
+            'completed': l != null && progress['$childId|${l['id']}']?['completed_at'] != null, 'unit': unit,
+          });
+        }
+      }
+      if (topics.isNotEmpty) {
+        subjects.add({'id': sub['id'], 'name': sub['name'], 'building': worldBuildings[sub['name']] ?? 'library', 'topics': topics});
+      }
+    }
+    final wp = (await _col('world_profiles'))[childId];
+    final start = <String, dynamic>{};
+    if (topicId != null && allowed.contains(topicId)) {
+      start['topic_id'] = topicId;
+    }
+    if (building != null && building.isNotEmpty) {
+      start['building'] = building;
+    }
+    return {
+      'contract': worldContract,
+      'child': {'id': childId, 'nickname': c['nickname'], 'grade': grade, 'gender': c['gender'] ?? ''},
+      'date': _dayKey(now),
+      'subjects': subjects,
+      'profile': wp == null ? <String, dynamic>{} : _j(wp['profile']),
+      'settings': wp == null ? <String, dynamic>{} : _j(wp['settings']),
+      'start': start,
+    };
+  }
+
+  Future<Json> importWorldEvents(Json c, List<Json> events) async {
+    final childId = c['id'] as String;
+    final seen = await _col('world_events');
+    var imported = 0;
+    var skipped = 0;
+    var rejected = 0;
+    for (final ev in events) {
+      final id = ev['id'];
+      final type = ev['type'];
+      if (id is! String || id.isEmpty || type is! String || _i(ev['contract'] ?? 0) != worldContract) {
+        rejected++;
+        continue;
+      }
+      if (seen.containsKey(id)) {
+        skipped++;
+        continue;
+      }
+      final at = (ev['at'] as String?) ?? _iso(now);
+      final note = <String, dynamic>{'id': id, 'child_id': childId, 'type': type, 'at': at};
+      try {
+        switch (type) {
+          case 'answer':
+            final r = await _attempt(c, {'client_uuid': id, 'question_id': ev['question_id'], 'response': ev['response'], 'mode': 'world'});
+            note['question_id'] = ev['question_id'];
+            note['correct'] = r['correct'];
+            note['stage'] = ev['stage'];
+          case 'lesson_completed':
+            final l = _lessonForChild(c, _i(ev['lesson_id']));
+            if (l != null) {
+              await _applyProgress(c, l, _jl(l['blocks']).length, true);
+              note['lesson_id'] = l['id'];
+              note['score'] = ev['score'];
+            }
+          case 'unit_result':
+            final tid = _i(ev['topic_id'] ?? 0);
+            final rid = '$childId|$tid';
+            final prev = (await _col('world_results'))[rid];
+            final score = _i(ev['score'] ?? 0);
+            await _put('world_results', rid, {
+              'child_id': childId, 'topic_id': tid, 'topic': content.topicTitle(tid), 'lesson_id': ev['lesson_id'], 'last_score': score,
+              'best_score': max(score, prev == null ? 0 : _i(prev['best_score'] ?? 0)), 'passed': ev['passed'] == true || (prev?['passed'] == true),
+              'attempts': (prev == null ? 0 : _i(prev['attempts'] ?? 0)) + 1, 'at': at,
+            });
+            note['topic_id'] = tid;
+            note['score'] = score;
+          case 'profile':
+            await _worldProfile(childId, (wp) {
+              final incoming = _j(ev['profile']);
+              final oldAt = (wp['profile_at'] as String?) ?? '';
+              if (at.compareTo(oldAt) >= 0) {
+                wp['profile'] = _sanitizeProfile(incoming);
+                wp['profile_at'] = at;
+              }
+            });
+          case 'avatar':
+            await _worldProfile(childId, (wp) {
+              final p = _j(wp['profile']);
+              p['avatar'] = _j(ev['avatar']);
+              wp['profile'] = p;
+            });
+          case 'settings':
+            await _worldProfile(childId, (wp) => wp['settings'] = _j(ev['settings']));
+          case 'session':
+            final secs = min(_i(ev['seconds'] ?? 0), 6 * 3600);
+            final day = _dayKey(DateTime.tryParse(at) ?? now);
+            await _worldProfile(childId, (wp) {
+              final days = _j(wp['days']);
+              days[day] = _i(days[day] ?? 0) + secs;
+              wp['days'] = days;
+              wp['seconds'] = _i(wp['seconds'] ?? 0) + secs;
+              wp['sessions'] = _i(wp['sessions'] ?? 0) + 1;
+            });
+            note['seconds'] = secs;
+          case 'reward':
+            note['kind'] = ev['kind'];
+            note['key'] = ev['key'];
+            note['title'] = ev['title'];
+          default:
+            for (final k in ['topic_id', 'building', 'stage', 'success', 'reason', 'grounded']) {
+              if (ev.containsKey(k)) {
+                note[k] = ev[k];
+              }
+            }
+        }
+        await _put('world_events', id, note);
+        imported++;
+      } on ApiException {
+        note['rejected'] = true;
+        await _put('world_events', id, note);
+        rejected++;
+      }
+    }
+    return {'imported': imported, 'skipped': skipped, 'rejected': rejected};
+  }
+
+  Json _sanitizeProfile(Json p) {
+    final out = _j(p);
+    out['xp'] = max(0, min(_i(out['xp'] ?? 0), 1000000));
+    return out;
+  }
+
+  Future<void> _worldProfile(String childId, void Function(Json wp) change) async {
+    final wp = _j((await _col('world_profiles'))[childId]);
+    wp['child_id'] = childId;
+    change(wp);
+    wp['updated_at'] = _iso(now);
+    await _put('world_profiles', childId, wp);
+  }
+
+  Future<Json> worldSummary(Json c) async {
+    final childId = c['id'] as String;
+    final wp = _j((await _col('world_profiles'))[childId]);
+    final profile = _j(wp['profile']);
+    final days = _j(wp['days']);
+    final today = _dayKey(now);
+    var week = 0;
+    for (var i = 0; i < 7; i++) {
+      week += _i(days[_dayKey(now.subtract(Duration(days: i)))] ?? 0);
+    }
+    final results = (await _col('world_results')).values.where((r) => r['child_id'] == childId).toList()..sort((a, b) => (b['at'] as String).compareTo(a['at'] as String));
+    final evs = (await _col('world_events')).values.where((e) => e['child_id'] == childId).toList()..sort((a, b) => (b['at'] as String).compareTo(a['at'] as String));
+    final answers = evs.where((e) => e['type'] == 'answer' && e['rejected'] != true).toList();
+    final badges = (profile['badges'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final xp = _i(profile['xp'] ?? 0);
+    return {
+      'seconds_total': _i(wp['seconds'] ?? 0), 'seconds_today': _i(days[today] ?? 0), 'seconds_week': week, 'sessions': _i(wp['sessions'] ?? 0),
+      'lessons_passed': results.where((r) => r['passed'] == true).length, 'answers': answers.length, 'answers_correct': answers.where((e) => e['correct'] == true).length,
+      'results': [for (final r in results.take(10)) {'topic': r['topic'], 'best_score': r['best_score'], 'last_score': r['last_score'], 'passed': r['passed'], 'attempts': r['attempts'], 'at': r['at']}],
+      'xp': xp, 'level': (sqrt(xp / 50)).floor() + 1, 'badges': badges, 'last_at': evs.isEmpty ? null : evs.first['at'],
+    };
+  }
+
   Json? _lessonForChild(Json c, int lessonId) {
     final l = content.lessonById[lessonId];
     if (l == null || !allowedTopicIds(_grade(c)).contains(_i(l['topic_id']))) {
@@ -687,6 +898,12 @@ class LocalEngine {
         return growth(c);
       case 'POST practice/attempts':
         return _attempt(c, b);
+      case 'GET world/context':
+        return worldContext(c, topicId: int.tryParse(q['topic_id'] ?? ''), building: q['building']);
+      case 'POST world/events':
+        return importWorldEvents(c, _jl(b['events']));
+      case 'GET world/summary':
+        return worldSummary(c);
       case 'GET home':
         return _home(c);
       case 'GET progress':
@@ -826,7 +1043,7 @@ class LocalEngine {
     final mode = (b['mode'] as String?) ?? 'practice';
     final response = b['response'] == null ? null : _j(b['response']);
     final ok = gradeLocally(q, response);
-    const source = {'practice': 'latihan', 'review': 'review', 'foundation': 'pondasi'};
+    const source = {'practice': 'latihan', 'review': 'review', 'foundation': 'pondasi', 'world': 'dunia3d'};
     await _put('attempts', cu, {'id': cu, 'seq': await _nextSeq(), 'child_id': childId, 'question_id': qid, 'topic_id': q['topic_id'], 'response': response, 'correct': ok, 'source': source[mode] ?? 'latihan', 'at': _iso(now)});
     await _scheduleReview(childId, q, ok, mode);
     return _attemptResult(q, ok, cu);
@@ -1158,6 +1375,8 @@ class LocalEngine {
         return {'text': await teacherSummary(await _child(s[2]))};
       case 'GET children/*/growth':
         return growth(await _child(s[2]));
+      case 'GET children/*/world':
+        return worldSummary(await _child(s[2]));
       case 'GET children/*/recommendations':
         return {'recommendations': [for (final r in await recommendations(await _child(s[2]))) _recOut(r)]};
       case 'POST children/*/recommendations/*/done':

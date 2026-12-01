@@ -53,6 +53,7 @@ func send(type: String, data: Dictionary = {}) -> Dictionary:
 	ev["id"] = new_id()
 	ev["contract"] = CONTRACT
 	ev["type"] = type
+	ev["child_id"] = str(context.get("child", {}).get("id", ""))
 	ev["at"] = Time.get_datetime_string_from_system(true) + "Z"
 	events.append(ev)
 	if native != null:

@@ -13,6 +13,7 @@ import '../../core/persona.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../world/world_widgets.dart';
 import '../child/growth_screen.dart';
 import '../privacy_screen.dart';
 
@@ -382,6 +383,14 @@ class _ProgressTab extends StatelessWidget {
           const SizedBox(height: 16),
           const SectionTitle('Pertumbuhan'),
           _GrowthSection(child: child),
+          const SizedBox(height: 16),
+          const SectionTitle('Dunia Belajar 3D'),
+          AppCard(
+            child: FutureBuilder<Object?>(
+              future: app.parent('GET', '/parent/children/${child.id}/world'),
+              builder: (context, snap) => snap.hasData ? WorldInsights(data: asMap(snap.data)) : const SizedBox(height: 24),
+            ),
+          ),
           const SizedBox(height: 16),
           AppCard(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

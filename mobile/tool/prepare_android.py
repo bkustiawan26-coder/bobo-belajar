@@ -1,3 +1,4 @@
+import os
 import pathlib
 import re
 import shutil
@@ -73,6 +74,48 @@ elif groovy.exists():
     g = groovy.read_text(encoding="utf-8")
     g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", g)
     groovy.write_text(g, encoding="utf-8")
+
+world_pck = pathlib.Path(os.environ.get("WORLD_PCK", root / "tool" / "world.pck"))
+if world_pck.exists():
+    text = manifest.read_text(encoding="utf-8")
+    text = re.sub(r'android:label="[^"]*"', 'android:label="BOBO Belajar 3D"', text, count=1)
+    if "WorldActivity" not in text:
+        activity = (
+            '        <activity\n'
+            '            android:name=".WorldActivity"\n'
+            '            android:process=":world"\n'
+            '            android:exported="' + ("true" if os.environ.get("WORLD_EXPORTED") == "1" else "false") + '"\n'
+            '            android:screenOrientation="sensorLandscape"\n'
+            '            android:launchMode="singleTask"\n'
+            '            android:excludeFromRecents="true"\n'
+            '            android:resizeableActivity="false"\n'
+            '            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"\n'
+            '            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />\n'
+            '        <meta-data android:name="org.godotengine.plugin.v2.BoboBridge" android:value="id.bobo.bobo_belajar.BoboBridge" />\n'
+        )
+        text = text.replace("    </application>", activity + "    </application>", 1)
+    if "glEsVersion" not in text:
+        text = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-feature android:glEsVersion="0x00030000" android:required="true"/>', text, count=1)
+    manifest.write_text(text, encoding="utf-8")
+    kotlin_dir = app_dir / "src" / "main" / "kotlin" / "id" / "bobo" / "bobo_belajar"
+    kotlin_dir.mkdir(parents=True, exist_ok=True)
+    for kt in (root / "tool" / "android-world").glob("*.kt"):
+        shutil.copy2(kt, kotlin_dir / kt.name)
+    shutil.copy2(root / "tool" / "android-world" / "proguard-rules.pro", app_dir / "proguard-rules.pro")
+    assets = app_dir / "src" / "main" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(world_pck, assets / "world.pck")
+    if kts.exists():
+        g = kts.read_text(encoding="utf-8")
+        g = g.replace('applicationId = "id.bobo.bobo_belajar"', 'applicationId = "id.bobo.bobo_belajar3d"')
+        if "org.godotengine:godot" not in g:
+            g = g.rstrip() + '\n\ndependencies {\n    implementation("org.godotengine:godot:' + os.environ.get("GODOT_LIB", "4.4.1.stable") + '")\n}\n'
+        if "noCompress" not in g:
+            g = g.replace("android {", 'android {\n    androidResources {\n        noCompress += listOf("pck")\n    }\n', 1)
+        if "proguard-rules.pro" not in g:
+            g = g.replace("        release {", '        release {\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")', 1)
+        kts.write_text(g, encoding="utf-8")
+    print(f"Dunia 3D dipasang: {world_pck} ({world_pck.stat().st_size} byte), app id id.bobo.bobo_belajar3d")
 
 signed = (root / "android" / "key.properties").exists()
 print(f"Android disiapkan (mode lokal, tanpa izin internet), signing {'rilis' if signed else 'debug'}.")

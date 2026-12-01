@@ -1,0 +1,4 @@
+-keep class org.godotengine.** { *; }
+-keep class id.bobo.bobo_belajar.BoboBridge { *; }
+-keepclassmembers class * { @org.godotengine.godot.plugin.UsedByGodot <methods>; }
+-dontwarn org.godotengine.**

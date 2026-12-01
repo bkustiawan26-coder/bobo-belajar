@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/persona.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../world/world_widgets.dart';
 import 'child_shell.dart';
 import 'growth_screen.dart';
 
@@ -105,6 +106,8 @@ class _HomeTabState extends State<HomeTab> {
               const Text('Tim konten BOBO sedang menyusun dan meninjau materi untuk kelasmu. Materi baru muncul setelah lolos review.', style: TextStyle(fontSize: 14, color: Palette.muted, height: 1.5)),
             ]),
           ),
+        const SizedBox(height: 16),
+        WorldCard(theme: t),
         if (reviewDue > 0) ...[
           const SizedBox(height: 16),
           _ActionCard(

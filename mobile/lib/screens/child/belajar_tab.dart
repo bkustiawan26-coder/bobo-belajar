@@ -8,6 +8,7 @@ import '../../core/persona.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../../world/world_widgets.dart';
 import '../../widgets/figure_activity.dart';
 import '../../widgets/figures.dart';
 import '../../widgets/playground.dart';
@@ -406,6 +407,7 @@ class _LessonReaderState extends State<LessonReader> {
         ]),
       ),
       const SizedBox(height: 16),
+      WorldButton(topicId: _lesson!['topic_id'] as int, theme: t),
       OutlinedButton.icon(
         onPressed: () => context.read<ChildNav>().askTutor('Jelaskan lagi tentang ${_lesson!['title']}'),
         icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
