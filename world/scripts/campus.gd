@@ -186,7 +186,7 @@ func _plaza() -> void:
 	P.bbox(board, Vector3(0.12, 2.2, 0.12), Vector3(-1.1, 1.1, 0), Mats.wood(), 0.03, true)
 	P.bbox(board, Vector3(0.12, 2.2, 0.12), Vector3(1.1, 1.1, 0), Mats.wood(), 0.03, true)
 	P.bbox(board, Vector3(2.5, 1.5, 0.1), Vector3(0, 1.55, 0), P.mat(Color("#1e3a8a")), 0.04)
-	P.label(board, "PETA KAMPUS", Vector3(0, 2.1, 0.07), 40, Color("#fde68a"), Color("#1e3a8a"))
+	P.label(board, "PETA SEKOLAH", Vector3(0, 2.1, 0.07), 40, Color("#fde68a"), Color("#1e3a8a"))
 	var y := 1.85
 	for key in LAYOUT:
 		P.label(board, "• %s" % Game.building(key)["title"], Vector3(0, y, 0.07), 26, Color.WHITE, Color("#1e3a8a"))
@@ -231,7 +231,7 @@ func _entrance() -> void:
 		var lampb := P.sphere(g, 0.25, Vector3(x, 4.95, 0), Color("#fff3c4"), 12, 0.2)
 		lampb.material_override = P.mat(Color("#fff3c4"), 0.2, 1.2)
 	P.bbox(g, Vector3(7.8, 0.9, 0.7), Vector3(0, 4.15, 0), P.mat(Color("#1e3a8a"), 0.6), 0.08)
-	P.label(g, "KAMPUS BOBO BELAJAR", Vector3(0, 4.22, 0.37), 64, Color("#fde68a"), Color("#1e3a8a"))
+	P.label(g, "SEKOLAH BOBO BELAJAR", Vector3(0, 4.22, 0.37), 64, Color("#fde68a"), Color("#1e3a8a"))
 	var back := P.label(g, "Selamat datang, %s!" % Game.nickname(), Vector3(0, 4.22, -0.37), 52, Color("#fde68a"), Color("#1e3a8a"))
 	back.rotation.y = PI
 
@@ -461,7 +461,7 @@ func _interior(key: String, idx: int) -> void:
 	var exit := Door.new()
 	exit.key = key
 	exit.mode = "exit"
-	exit.prompt = "Keluar ke kampus"
+	exit.prompt = "Keluar ke halaman sekolah"
 	exit.position = room.position + Vector3(0, 1.2, Classroom.D / 2.0 - 0.6)
 	add_child(exit)
 	interiors[key] = {"node": room, "spawn": room.position + Vector3(0.2, 0.2, Classroom.D / 2.0 - 3.0), "board": room.board, "stage": room.stage, "teacher_pos": room.position + Vector3(-3.4, 0, -Classroom.D / 2.0 + 1.9)}

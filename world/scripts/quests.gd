@@ -11,7 +11,7 @@ const AREAS := ["plaza", "math", "science", "language", "social", "library", "ha
 const ACHIEVEMENTS := [
 	{"key": "first_step", "title": "Langkah Pertama", "desc": "Masuk ke Dunia Belajar BOBO.", "icon": "👣"},
 	{"key": "first_lesson", "title": "Pelajaran Pertama", "desc": "Menyelesaikan satu pelajaran sampai asesmen.", "icon": "📘"},
-	{"key": "explorer", "title": "Penjelajah Kampus", "desc": "Mengunjungi ketujuh area kampus.", "icon": "🧭"},
+	{"key": "explorer", "title": "Penjelajah Sekolah", "desc": "Mengunjungi ketujuh area sekolah.", "icon": "🧭"},
 	{"key": "sharp_mind", "title": "Pikiran Tajam", "desc": "Menjawab 10 soal dengan benar.", "icon": "💡"},
 	{"key": "perfect", "title": "Nilai Sempurna", "desc": "Mendapat nilai 100 di asesmen pelajaran.", "icon": "🌟"},
 	{"key": "persistent", "title": "Rajin Belajar", "desc": "Belajar di Dunia BOBO pada 3 hari berbeda.", "icon": "📅"},

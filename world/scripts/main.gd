@@ -125,7 +125,7 @@ func guide_intro() -> void:
 	var missions := []
 	for m in d.get("missions", []):
 		missions.append(("✅ " if d.get("done", []).has(m["key"]) else "• ") + str(m["title"]))
-	hud.show_dialog("BOBO", "Hai %s, selamat datang di Kampus BOBO Belajar! Jalan dengan joystick kiri, geser layar kanan untuk melihat sekeliling. Masuk ke gedung dan bicara dengan guru untuk belajar.\n\nMisi hari ini:\n%s" % [Game.nickname(), "\n".join(missions)], ["Ayo mulai!", "Buka peta"], func(i):
+	hud.show_dialog("BOBO", "Hai %s, selamat datang di Sekolah BOBO Belajar! Jalan dengan joystick kiri, geser layar kanan untuk melihat sekeliling. Masuk ke gedung dan bicara dengan guru untuk belajar.\n\nMisi hari ini:\n%s" % [Game.nickname(), "\n".join(missions)], ["Ayo mulai!", "Buka peta"], func(i):
 		if i == 1:
 			open_panel("map"))
 
@@ -291,7 +291,7 @@ func _panel_missions() -> void:
 	box.add_child(UI.label("XP hanya didapat dari kegiatan belajar dan tidak mengubah nilai rapor atau asesmen.", 20, Color(0.45, 0.45, 0.55)))
 
 func _panel_map() -> void:
-	var box := hud.open_modal("🗺 Peta Kampus")
+	var box := hud.open_modal("🗺 Peta Sekolah")
 	var map := CampusMap.new()
 	map.custom_minimum_size = Vector2(0, 520)
 	map.setup(campus, player)

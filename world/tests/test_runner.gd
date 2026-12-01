@@ -197,7 +197,7 @@ func _scene_tests() -> void:
 	check((Game.profile["stats"]["lessons_done"] as Array).size() >= 1, "paspor mencatat pelajaran")
 	main.exit_building("math")
 	await frames(3)
-	check(main.current_building == "" and p.global_position.distance_to(campus.doors["math"]["pos"]) < 2.0, "keluar ke kampus")
+	check(main.current_building == "" and p.global_position.distance_to(campus.doors["math"]["pos"]) < 2.0, "keluar ke halaman sekolah")
 	for key in ["missions", "map", "passport", "badges", "avatar", "settings"]:
 		main.open_panel(key)
 		await frames(2)

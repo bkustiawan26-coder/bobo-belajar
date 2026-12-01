@@ -40,7 +40,7 @@ class WorldCard extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Dunia Belajar 3D', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
                     SizedBox(height: 4),
-                    Text('Jelajahi kampus BOBO, temui guru, dan belajar lewat peraga 3D.', style: TextStyle(fontSize: 13, color: Color(0xFFDBEAFE), height: 1.4)),
+                    Text('Jelajahi sekolah BOBO, temui guru, dan belajar lewat peraga 3D.', style: TextStyle(fontSize: 13, color: Color(0xFFDBEAFE), height: 1.4)),
                   ]),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: Colors.white),

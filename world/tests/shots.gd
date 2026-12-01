@@ -104,5 +104,5 @@ func _ready() -> void:
 	p.set_zoom(8.0)
 	p.arm.spring_length = 22.0
 	await wait(20)
-	await snap("17_kampus_atas")
+	await snap("17_sekolah_atas")
 	get_tree().quit()
