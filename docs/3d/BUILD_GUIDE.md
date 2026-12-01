@@ -23,6 +23,6 @@ flutter build appbundle --release
 
 ## Tanda tangan rilis
 Kunci hanya di `F:\BOBOCUAN2026\BOBO Belajar\release-signing\` (`upload-keystore.jks`, `key.properties`). Jangan di-commit.
-- AAB: `jarsigner -keystore upload-keystore.jks app.aab <alias>`
+- AAB: buang dulu tanda tangan debug (`zip -d app.aab META-INF/ANDROIDD.SF META-INF/ANDROIDD.RSA META-INF/MANIFEST.MF`), lalu `jarsigner -keystore upload-keystore.jks app.aab <alias>`. Cek `keytool -printcert -jarfile` hanya menampilkan satu penanda tangan.
 - APK: `zipalign -p 4` lalu tanda tangan v2 (`apk_sign_v2.py` atau `apksigner`).
 - Hapus salinan kunci setelah selesai, lalu buat `SHA256SUMS.txt`.
