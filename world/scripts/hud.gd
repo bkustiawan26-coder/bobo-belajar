@@ -1,21 +1,29 @@
 class_name Hud
 extends CanvasLayer
 
-signal exit_requested
+const NAVY := Color(0.06, 0.11, 0.24, 0.78)
+const NAVY_SOLID := Color("#13234a")
+const GOLD := Color("#fbbf24")
 
 var main: Node
 var player: Player
 var root: Control
+var hud_layer: Control
 var joystick: Joystick
 var btn_jump: Button
 var btn_interact: Button
 var btn_camera: Button
 var btn_run: Button
 var prompt: Label
-var top: HBoxContainer
+var prompt_box: PanelContainer
+var top: Control
+var top_right: HBoxContainer
 var xp_label: Label
+var lv_label: Label
 var xp_bar: ProgressBar
+var mission_label: Label
 var area_label: Label
+var area_box: PanelContainer
 var fps_label: Label
 var dialog: PanelContainer
 var dialog_name: Label
@@ -27,9 +35,12 @@ var modal_body: VBoxContainer
 var modal_title: Label
 var toasts: VBoxContainer
 var blockers: Array = []
+var immersive := false
+var show_btn: Button
 var look_touch := -1
 var look_last := Vector2.ZERO
 var pinch: Dictionary = {}
+var margin := Vector2(18, 14)
 
 func build(m: Node, p: Player) -> void:
 	main = m
@@ -39,124 +50,275 @@ func build(m: Node, p: Player) -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_safe_area()
+	hud_layer = Control.new()
+	hud_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hud_layer)
 	joystick = Joystick.new()
-	joystick.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	joystick.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	joystick.anchor_right = 0.45
+	joystick.offset_right = 0
+	joystick.radius = 92.0
+	joystick.knob = 40.0
 	root.add_child(joystick)
 	joystick.moved.connect(func(v): player.move_input = v)
-	var right := Control.new()
-	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right.position = Vector2(-380, -380)
-	right.size = Vector2(380, 380)
-	right.anchor_left = 1
-	right.anchor_top = 1
-	right.offset_left = -380
-	right.offset_top = -380
-	right.offset_right = 0
-	right.offset_bottom = 0
-	root.add_child(right)
-	btn_jump = UI.round_button("⤒", UI.PRIMARY, 124, 54)
-	btn_jump.position = Vector2(230, 220)
-	btn_jump.pressed.connect(func(): player.jump())
-	right.add_child(btn_jump)
-	btn_interact = UI.round_button("✋", UI.ACCENT, 124, 50)
-	btn_interact.position = Vector2(80, 230)
-	btn_interact.pressed.connect(_on_interact)
-	right.add_child(btn_interact)
-	btn_camera = UI.round_button("👁", Color(0.35, 0.35, 0.5), 92, 36)
-	btn_camera.position = Vector2(262, 100)
-	btn_camera.pressed.connect(_on_camera)
-	right.add_child(btn_camera)
-	btn_run = UI.round_button("🏃", Color(0.3, 0.6, 0.4), 92, 36)
-	btn_run.position = Vector2(140, 110)
-	btn_run.toggle_mode = true
-	btn_run.toggled.connect(func(on): player.run_toggle = on)
-	right.add_child(btn_run)
-	prompt = UI.label("", 26, Color.WHITE, true)
-	prompt.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.2))
-	prompt.add_theme_constant_override("outline_size", 8)
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt.anchor_left = 0.3
-	prompt.anchor_right = 0.7
-	prompt.offset_top = -210
-	prompt.offset_bottom = -160
-	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(prompt)
-	_top_bar()
-	area_label = UI.label("", 30, Color.WHITE, true)
-	area_label.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.2))
-	area_label.add_theme_constant_override("outline_size", 10)
-	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	area_label.anchor_left = 0.25
-	area_label.anchor_right = 0.75
-	area_label.offset_top = 96
-	area_label.offset_bottom = 140
-	area_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(area_label)
-	fps_label = UI.label("", 20, Color.WHITE)
-	fps_label.position = Vector2(14, 92)
+	_controls()
+	_profile_chip()
+	_top_buttons()
+	_area_banner()
+	fps_label = UI.label("", 18, Color.WHITE)
+	fps_label.position = Vector2(margin.x, 150)
 	fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(fps_label)
+	hud_layer.add_child(fps_label)
 	toasts = UI.vbox(8)
-	toasts.anchor_left = 0.3
-	toasts.anchor_right = 0.7
+	toasts.anchor_left = 0.32
+	toasts.anchor_right = 0.68
 	toasts.offset_top = 150
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toasts)
 	_dialog()
 	_modal()
-	blockers = [btn_jump, btn_interact, btn_camera, btn_run, top, dialog, modal]
+	show_btn = _icon_button("eye", "Tampilkan", NAVY)
+	show_btn.anchor_left = 1
+	show_btn.anchor_right = 1
+	show_btn.offset_left = -90 - margin.x
+	show_btn.offset_right = -margin.x
+	show_btn.offset_top = margin.y
+	show_btn.offset_bottom = margin.y + 78
+	show_btn.visible = false
+	show_btn.pressed.connect(func(): set_immersive(false))
+	root.add_child(show_btn)
+	blockers = [btn_jump, btn_interact, btn_camera, btn_run, top, top_right, dialog, modal, show_btn]
 	Game.rewards_earned.connect(_on_rewards)
 	refresh_xp()
 
-func _top_bar() -> void:
-	var bar := UI.panel(Color(1, 1, 1, 0.88), 24, 10)
-	bar.anchor_left = 0
-	bar.anchor_right = 1
-	bar.offset_left = 12
-	bar.offset_right = -12
-	bar.offset_top = 10
-	bar.offset_bottom = 84
-	root.add_child(bar)
-	top = UI.hbox(10)
-	bar.add_child(top)
-	var who := UI.vbox(2)
-	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	xp_label = UI.label("", 22, UI.INK, true)
-	who.add_child(xp_label)
-	xp_bar = UI.progress(0.0, UI.ACCENT, 14)
-	who.add_child(xp_bar)
-	top.add_child(who)
-	for spec in [["🎯 Misi", "missions"], ["🗺 Peta", "map"], ["📘 Paspor", "passport"], ["👕 Avatar", "avatar"], ["⚙", "settings"], ["🚪 Keluar", "exit"]]:
-		var b := UI.button(spec[0], UI.PRIMARY if spec[1] != "exit" else UI.BAD, Color.WHITE, 20, 56)
-		b.autowrap_mode = TextServer.AUTOWRAP_OFF
-		b.custom_minimum_size.x = 128 if spec[1] != "settings" else 64
-		var key: String = spec[1]
+func _safe_area() -> void:
+	var safe := DisplayServer.get_display_safe_area()
+	var screen := DisplayServer.screen_get_size()
+	var vp := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	if screen.x > 0 and safe.size.x > 0 and safe.size.x < screen.x:
+		var k := vp.x / float(screen.x)
+		margin.x = max(margin.x, float(safe.position.x) * k + 8.0)
+
+func _circle_style(bg: Color, border: Color = Color(1, 1, 1, 0.35), bw: int = 2) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.set_corner_radius_all(999)
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.shadow_color = Color(0, 0, 0, 0.25)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+func _round_control(kind: String, diameter: int, bg: Color, icon_color: Color = Color.WHITE) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(diameter, diameter)
+	b.size = Vector2(diameter, diameter)
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, _circle_style(bg))
+	b.add_theme_stylebox_override("pressed", _circle_style(bg.lightened(0.2), Color(1, 1, 1, 0.8), 3))
+	var ic := Icon.new(kind, icon_color)
+	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var pad := diameter * 0.26
+	ic.offset_left = pad
+	ic.offset_top = pad
+	ic.offset_right = -pad
+	ic.offset_bottom = -pad
+	b.add_child(ic)
+	return b
+
+func _controls() -> void:
+	var right := Control.new()
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.anchor_left = 1
+	right.anchor_top = 1
+	right.anchor_right = 1
+	right.anchor_bottom = 1
+	right.offset_left = -330 - margin.x
+	right.offset_top = -300
+	right.offset_right = -margin.x
+	right.offset_bottom = -margin.y
+	root.add_child(right)
+	btn_interact = _round_control("hand", 108, Color(0.98, 0.72, 0.15, 0.92), NAVY_SOLID)
+	btn_interact.position = Vector2(110, 160)
+	btn_interact.pressed.connect(_on_interact)
+	right.add_child(btn_interact)
+	btn_jump = _round_control("jump", 84, NAVY)
+	btn_jump.position = Vector2(236, 196)
+	btn_jump.pressed.connect(func(): player.jump())
+	right.add_child(btn_jump)
+	btn_camera = _round_control("eye", 62, NAVY)
+	btn_camera.position = Vector2(258, 110)
+	btn_camera.pressed.connect(_on_camera)
+	right.add_child(btn_camera)
+	btn_run = _round_control("run", 62, NAVY)
+	btn_run.position = Vector2(40, 116)
+	btn_run.toggle_mode = true
+	btn_run.toggled.connect(_on_run)
+	right.add_child(btn_run)
+	prompt_box = PanelContainer.new()
+	prompt_box.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.11, 0.24, 0.86), 22, Color(1, 1, 1, 0.25), 1, 12))
+	prompt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_box.anchor_left = 1
+	prompt_box.anchor_right = 1
+	prompt_box.anchor_top = 1
+	prompt_box.anchor_bottom = 1
+	prompt_box.offset_left = -560 - margin.x
+	prompt_box.offset_right = -230 - margin.x
+	prompt_box.offset_top = -196
+	prompt_box.offset_bottom = -150
+	prompt_box.visible = false
+	root.add_child(prompt_box)
+	prompt = UI.label("", 21, Color.WHITE, true)
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	prompt.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	prompt_box.add_child(prompt)
+
+func _on_run(on: bool) -> void:
+	player.run_toggle = on
+	btn_run.add_theme_stylebox_override("normal", _circle_style(Color(0.13, 0.55, 0.32, 0.92) if on else NAVY))
+
+func _profile_chip() -> void:
+	var chip := PanelContainer.new()
+	chip.add_theme_stylebox_override("panel", UI.box(NAVY, 26, Color(1, 1, 1, 0.18), 1, 12))
+	chip.position = margin
+	chip.custom_minimum_size = Vector2(330, 0)
+	hud_layer.add_child(chip)
+	top = chip
+	var v := UI.vbox(6)
+	chip.add_child(v)
+	var row := UI.hbox(10)
+	v.add_child(row)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", _circle_style(Color("#3b82f6"), GOLD, 3))
+	badge.custom_minimum_size = Vector2(48, 48)
+	var initial := UI.label(Game.nickname().substr(0, 1).to_upper(), 24, Color.WHITE, true)
+	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(initial)
+	row.add_child(badge)
+	var names := UI.vbox(4)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(names)
+	xp_label = UI.label(Game.nickname(), 21, Color.WHITE, true)
+	xp_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	names.add_child(xp_label)
+	xp_bar = UI.progress(0.0, GOLD, 10)
+	names.add_child(xp_bar)
+	var lv := PanelContainer.new()
+	lv.add_theme_stylebox_override("panel", UI.box(GOLD, 14, Color(0, 0, 0, 0), 0, 8))
+	lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	lv_label = UI.label("Lv 1", 18, NAVY_SOLID, true)
+	lv_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lv.add_child(lv_label)
+	row.add_child(lv)
+	var mrow := UI.hbox(8)
+	v.add_child(mrow)
+	var mi := Icon.new("target", GOLD)
+	mi.custom_minimum_size = Vector2(22, 22)
+	mrow.add_child(mi)
+	mission_label = UI.label("", 17, Color(0.86, 0.9, 1.0))
+	mission_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	mission_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mission_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mission_label.custom_minimum_size = Vector2(260, 0)
+	mrow.add_child(mission_label)
+
+func _icon_button(kind: String, text: String, bg: Color) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(74, 78)
+	var empty := StyleBoxEmpty.new()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, empty)
+	var v := UI.vbox(2)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	b.add_child(v)
+	var circle := PanelContainer.new()
+	circle.add_theme_stylebox_override("panel", _circle_style(bg))
+	circle.custom_minimum_size = Vector2(52, 52)
+	circle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	circle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(circle)
+	var ic := Icon.new(kind, Color.WHITE)
+	ic.custom_minimum_size = Vector2(26, 26)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	circle.add_child(ic)
+	var l := UI.label(text, 15, Color.WHITE, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.08, 0.18))
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	return b
+
+func _top_buttons() -> void:
+	top_right = UI.hbox(4)
+	top_right.anchor_left = 1
+	top_right.anchor_right = 1
+	top_right.offset_left = -560 - margin.x
+	top_right.offset_right = -margin.x
+	top_right.offset_top = margin.y
+	top_right.offset_bottom = margin.y + 80
+	top_right.alignment = BoxContainer.ALIGNMENT_END
+	hud_layer.add_child(top_right)
+	for spec in [["target", "Misi", "missions"], ["map", "Peta", "map"], ["book", "Paspor", "passport"], ["shirt", "Avatar", "avatar"], ["gear", "Atur", "settings"], ["hide", "Layar", "immersive"], ["exit", "Keluar", "exit"]]:
+		var b := _icon_button(spec[0], spec[1], Color(0.75, 0.2, 0.2, 0.85) if spec[2] == "exit" else NAVY)
+		var key: String = spec[2]
 		b.pressed.connect(func(): _on_top(key))
-		top.add_child(b)
+		top_right.add_child(b)
+
+func _area_banner() -> void:
+	area_box = PanelContainer.new()
+	area_box.add_theme_stylebox_override("panel", UI.box(NAVY, 22, GOLD, 2, 14))
+	area_box.anchor_left = 0.5
+	area_box.anchor_right = 0.5
+	area_box.offset_left = -220
+	area_box.offset_right = 220
+	area_box.offset_top = 104
+	area_box.offset_bottom = 152
+	area_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_box.modulate.a = 0.0
+	root.add_child(area_box)
+	area_label = UI.label("", 24, Color.WHITE, true)
+	area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	area_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	area_box.add_child(area_label)
 
 func _dialog() -> void:
-	dialog = UI.panel(Color(1, 1, 1, 0.97), 28, 22)
-	dialog.anchor_left = 0.08
-	dialog.anchor_right = 0.92
+	dialog = UI.panel(Color(1, 1, 1, 0.97), 26, 20)
+	dialog.anchor_left = 0.1
+	dialog.anchor_right = 0.9
 	dialog.anchor_top = 1
 	dialog.anchor_bottom = 1
-	dialog.offset_top = -330
-	dialog.offset_bottom = -16
+	dialog.offset_top = -300
+	dialog.offset_bottom = -margin.y
 	dialog.visible = false
 	root.add_child(dialog)
 	var v := UI.vbox(10)
 	dialog.add_child(v)
-	dialog_name = UI.label("", 26, UI.PRIMARY, true)
-	v.add_child(dialog_name)
+	var head := UI.hbox(10)
+	v.add_child(head)
+	var name_box := PanelContainer.new()
+	name_box.add_theme_stylebox_override("panel", UI.box(NAVY_SOLID, 14, Color(0, 0, 0, 0), 0, 10))
+	head.add_child(name_box)
+	dialog_name = UI.label("", 21, GOLD, true)
+	dialog_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_box.add_child(dialog_name)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 120)
+	scroll.custom_minimum_size = Vector2(0, 110)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
-	dialog_text = UI.label("", 27, UI.INK)
+	dialog_text = UI.label("", 24, UI.INK)
 	dialog_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(dialog_text)
 	var flow := HFlowContainer.new()
@@ -167,33 +329,45 @@ func _dialog() -> void:
 
 func _modal() -> void:
 	modal = Control.new()
-	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal.visible = false
 	root.add_child(modal)
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.08, 0.15, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.06, 0.14, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(dim)
-	var card := UI.panel(Color(1, 1, 1, 0.98), 30, 24)
-	card.anchor_left = 0.06
-	card.anchor_right = 0.94
-	card.anchor_top = 0.05
-	card.anchor_bottom = 0.95
+	var card := UI.panel(Color(1, 1, 1, 0.98), 28, 0)
+	card.anchor_left = 0.08
+	card.anchor_right = 0.92
+	card.anchor_top = 0.06
+	card.anchor_bottom = 0.94
 	modal.add_child(card)
-	var v := UI.vbox(12)
-	card.add_child(v)
+	var outer := UI.vbox(0)
+	card.add_child(outer)
+	var header := PanelContainer.new()
+	var hs := UI.box(NAVY_SOLID, 28, Color(0, 0, 0, 0), 0, 18)
+	hs.corner_radius_bottom_left = 0
+	hs.corner_radius_bottom_right = 0
+	header.add_theme_stylebox_override("panel", hs)
+	outer.add_child(header)
 	var head := UI.hbox(10)
-	v.add_child(head)
-	modal_title = UI.label("", 32, UI.INK, true)
+	header.add_child(head)
+	modal_title = UI.label("", 26, Color.WHITE, true)
 	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(modal_title)
-	var close := UI.button("✕ Tutup", Color(0.45, 0.45, 0.55), Color.WHITE, 22, 56)
+	var close := _round_control("close", 48, Color(1, 1, 1, 0.15))
 	close.pressed.connect(close_modal)
 	head.add_child(close)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 20)
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(pad)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(scroll)
+	pad.add_child(scroll)
 	modal_body = UI.vbox(12)
 	modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(modal_body)
@@ -215,9 +389,9 @@ func show_dialog(speaker: String, text: String, choices: Array = ["Lanjut"], cb:
 	dialog_cb = cb
 	UI.clear(dialog_choices)
 	for i in choices.size():
-		var c = choices[i]
-		var b := UI.button(str(c), UI.PRIMARY if i == 0 else Color(0.4, 0.45, 0.6), Color.WHITE, 24, 60)
-		b.custom_minimum_size.x = 200
+		var b := UI.button(str(choices[i]), UI.PRIMARY if i == 0 else Color(0.36, 0.42, 0.58), Color.WHITE, 21, 56)
+		b.custom_minimum_size.x = 190
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		var idx := i
 		b.pressed.connect(func(): _choose(idx))
 		dialog_choices.add_child(b)
@@ -242,15 +416,21 @@ func _set_controls(on: bool) -> void:
 		c.visible = on
 	joystick.visible = on
 	if not on:
+		prompt_box.visible = false
 		player.move_input = Vector2.ZERO
 		joystick.touch = -1
 
 func set_controls(on: bool) -> void:
 	_set_controls(on)
 
+func set_immersive(on: bool) -> void:
+	immersive = on
+	hud_layer.visible = not on
+	show_btn.visible = on
+
 func toast(text: String, color: Color = UI.GOOD) -> void:
-	var p := UI.panel(color, 20, 14)
-	var l := UI.label(text, 24, Color.WHITE, true)
+	var p := UI.panel(Color(color.r, color.g, color.b, 0.94), 20, 12)
+	var l := UI.label(text, 21, Color.WHITE, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -262,42 +442,52 @@ func toast(text: String, color: Color = UI.GOOD) -> void:
 
 func show_area(text: String) -> void:
 	area_label.text = text
-	area_label.modulate.a = 1.0
+	area_box.modulate.a = 1.0
 	var tw := create_tween()
 	tw.tween_interval(2.5)
-	tw.tween_property(area_label, "modulate:a", 0.0, 0.8)
+	tw.tween_property(area_box, "modulate:a", 0.0, 0.8)
 
 func refresh_xp() -> void:
 	var xp := Game.xp()
 	var lv := Game.level()
 	var lo := Quests.xp_for_level(lv)
 	var hi := Quests.xp_for_level(lv + 1)
-	xp_label.text = "%s · Level %d · %d XP" % [Game.nickname(), lv, xp]
+	xp_label.text = "%s · %d XP" % [Game.nickname(), xp]
+	lv_label.text = "Lv %d" % lv
 	xp_bar.value = float(xp - lo) / float(max(1, hi - lo))
+	var d: Dictionary = Game.profile.get("daily", {})
+	var shown := "Semua misi hari ini selesai!"
+	for mm in d.get("missions", []):
+		if not d.get("done", []).has(mm["key"]):
+			shown = "%s (%d/%d)" % [mm["title"], int(d.get("progress", {}).get(mm["key"], 0)), int(mm["target"])]
+			break
+	mission_label.text = shown
 
 func _on_rewards(rewards: Array) -> void:
 	for r in rewards:
 		match r["kind"]:
 			"quest":
-				toast("🎯 Misi selesai: %s (+%d XP)" % [r["title"], r["xp"]])
+				toast("Misi selesai: %s (+%d XP)" % [r["title"], r["xp"]])
 			"badge":
-				toast("%s Lencana baru: %s" % [r["icon"], r["title"]], UI.ACCENT)
+				toast("%s Lencana baru: %s" % [r["icon"], r["title"]], Color("#b45309"))
 			"item":
-				toast("🏆 Kamu mendapat %s" % r["title"], UI.ACCENT)
+				toast("Kamu mendapat %s" % r["title"], Color("#b45309"))
 	refresh_xp()
 
 func _on_interact() -> void:
 	if not player.interact():
-		toast("Dekati pintu, guru, atau benda yang bercahaya.", Color(0.4, 0.45, 0.6))
+		toast("Dekati pintu, guru, atau benda yang bercahaya.", Color(0.25, 0.3, 0.45))
 
 func _on_camera() -> void:
 	var m := player.toggle_camera()
-	toast("Kamera orang pertama" if m == "first" else "Kamera orang ketiga", Color(0.35, 0.35, 0.5))
+	toast("Kamera orang pertama" if m == "first" else "Kamera orang ketiga", Color(0.25, 0.3, 0.45))
 
 func _on_top(key: String) -> void:
 	match key:
 		"exit":
 			main.ask_exit()
+		"immersive":
+			set_immersive(true)
 		_:
 			main.open_panel(key)
 
@@ -305,12 +495,16 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var n := player.nearest
-	if n != null and not dialog.visible and not modal.visible and not main.lesson_active():
+	var show = n != null and not dialog.visible and not modal.visible and not main.lesson_active() and btn_interact.visible
+	prompt_box.visible = show
+	btn_interact.pivot_offset = btn_interact.size / 2.0
+	if show:
 		prompt.text = str(n.get("prompt"))
 		btn_interact.modulate = Color(1, 1, 1, 1)
+		btn_interact.scale = Vector2.ONE * (1.0 + 0.04 * sin(Time.get_ticks_msec() / 160.0))
 	else:
-		prompt.text = ""
 		btn_interact.modulate = Color(1, 1, 1, 0.55)
+		btn_interact.scale = Vector2.ONE
 	fps_label.visible = bool(Game.settings.get("show_fps", false))
 	if fps_label.visible:
 		fps_label.text = "%d FPS · %s" % [Engine.get_frames_per_second(), Game.quality]

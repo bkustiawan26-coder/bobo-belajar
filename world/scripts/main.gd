@@ -20,6 +20,8 @@ func _ready() -> void:
 	campus.quality = Game.quality
 	campus.build()
 	campus.entered_area.connect(_on_area)
+	for k in campus.interiors:
+		(campus.interiors[k]["node"] as Node3D).visible = false
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -132,7 +134,11 @@ func enter_building(key: String) -> void:
 	Game.record("visit", {"area": key})
 	Bridge.send("enter", {"building": key})
 	hud.show_area(str(Game.building(key).get("title", "")))
-	campus.sun.visible = false
+	campus.show_outdoor(false)
+	player.set_zoom(3.0)
+	player.pitch.rotation.x = deg_to_rad(-12)
+	for k in campus.interiors:
+		(campus.interiors[k]["node"] as Node3D).visible = k == key
 	if key == "hall":
 		_fill_trophies()
 
@@ -140,7 +146,10 @@ func exit_building(key: String) -> void:
 	if lesson_active():
 		return
 	current_building = ""
-	campus.sun.visible = true
+	campus.show_outdoor(true)
+	player.set_zoom(4.2)
+	for k in campus.interiors:
+		(campus.interiors[k]["node"] as Node3D).visible = false
 	var door: Dictionary = campus.doors.get(key, {"pos": campus.spawn, "yaw": 0.0})
 	player.teleport(door["pos"] + Vector3(0, 0.3, 0), door["yaw"] + PI)
 
@@ -348,8 +357,9 @@ func _panel_avatar() -> void:
 	var stage := Node3D.new()
 	sv.add_child(stage)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 1.0, 2.6)
-	cam.look_at_from_position(cam.position, Vector3(0, 0.85, 0))
+	cam.position = Vector3(0, 0.95, 2.0)
+	cam.fov = 40.0
+	cam.look_at_from_position(cam.position, Vector3(0, 0.8, 0))
 	stage.add_child(cam)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-40, 30, 0)

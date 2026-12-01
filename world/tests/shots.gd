@@ -25,7 +25,7 @@ func _ready() -> void:
 	await snap("01_sambutan")
 	main.hud.hide_dialog()
 	var p: Player = main.player
-	p.teleport(Vector3(0, 0.2, 16), 0.0)
+	p.teleport(Vector3(2.5, 0.2, 12.5), 0.2)
 	p.pitch.rotation.x = deg_to_rad(-10)
 	await wait(20)
 	await snap("02_alun_alun")
@@ -98,9 +98,11 @@ func _ready() -> void:
 	await wait(20)
 	await snap("16_perpustakaan")
 	main.exit_building("library")
-	p.teleport(Vector3(0, 30, 60), 0.0)
-	p.pitch.rotation.x = deg_to_rad(-35)
+	p.teleport(Vector3(0, 0.2, 24), 0.0)
+	p.yaw.rotation.y = 0.0
+	p.pitch.rotation.x = deg_to_rad(-24)
 	p.set_zoom(8.0)
+	p.arm.spring_length = 26.0
 	await wait(20)
 	await snap("17_kampus_atas")
 	get_tree().quit()

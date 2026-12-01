@@ -46,7 +46,7 @@ func build(m: Node, h: Hud) -> void:
 	panel = UI.panel(Color(1, 1, 1, 0.97), 28, 20)
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.985
-	panel.anchor_top = 0.13
+	panel.anchor_top = 0.16
 	panel.anchor_bottom = 0.97
 	add_child(panel)
 	var v := UI.vbox(10)
@@ -93,7 +93,7 @@ func start(t: Dictionary, r: Dictionary, npc: Npc, b: String) -> void:
 	_clear_stage()
 	teacher.busy = true
 	teacher.global_position = room["teacher_pos"]
-	main.player.teleport(room["node"].position + Vector3(2.4, 0.2, 1.6), 0.0)
+	main.player.teleport(room["node"].position + Vector3(0.2, 0.2, 2.4), 0.0)
 	main.player.face(room["node"].position + Vector3(0, 1.5, -6.5))
 	if lesson_cam == null:
 		lesson_cam = Camera3D.new()

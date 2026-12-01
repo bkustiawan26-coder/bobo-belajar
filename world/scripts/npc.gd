@@ -43,8 +43,8 @@ func setup(k: String, teacher: Dictionary, pos: Vector3, points: Array = []) -> 
 		var cfg := teacher.duplicate()
 		cfg["uniform"] = "casual"
 		avatar.setup(cfg, true)
-	bubble = P.label(self, "", Vector3(0, 2.6, 0), 40, Color(0.15, 0.15, 0.25), Color.WHITE, true, 700)
-	var tag := P.label(self, display_name, Vector3(0, 2.25 if avatar else 1.9, 0), 36, Color.WHITE, Color(0.15, 0.2, 0.45), true)
+	bubble = P.label(self, "", Vector3(0, 2.75, 0), 40, Color(0.15, 0.15, 0.25), Color.WHITE, true, 700)
+	var tag := P.label(self, display_name, Vector3(0, 2.4 if avatar else 1.9, 0), 36, Color.WHITE, Color(0.15, 0.2, 0.45), true)
 	tag.name = "NameTag"
 
 func _robot() -> void:

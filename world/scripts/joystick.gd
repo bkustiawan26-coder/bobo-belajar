@@ -61,7 +61,10 @@ func _update(pos: Vector2) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_circle(center, radius, Color(1, 1, 1, 0.22))
-	draw_arc(center, radius, 0, TAU, 48, Color(1, 1, 1, 0.6), 4.0, true)
-	draw_circle(knob_pos, knob, Color(1, 1, 1, 0.75))
-	draw_arc(knob_pos, knob, 0, TAU, 32, Color(0.2, 0.45, 0.95, 0.8), 4.0, true)
+	draw_circle(center, radius, Color(0.06, 0.11, 0.24, 0.32))
+	draw_arc(center, radius, 0, TAU, 64, Color(1, 1, 1, 0.45), 2.5, true)
+	for i in 4:
+		var a := TAU * i / 4.0
+		draw_circle(center + Vector2(cos(a), sin(a)) * (radius - 14.0), 3.0, Color(1, 1, 1, 0.5))
+	draw_circle(knob_pos, knob, Color(1, 1, 1, 0.88))
+	draw_arc(knob_pos, knob, 0, TAU, 40, Color(0.98, 0.75, 0.15, 0.9), 3.0, true)
