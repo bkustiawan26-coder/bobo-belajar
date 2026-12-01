@@ -143,7 +143,7 @@ jobs:
       - name: Build APK dan App Bundle
         if: github.ref == 'refs/heads/3d/main'
         run: |
-          flutter build apk --release
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
           flutter build appbundle --release
       - name: Publish ke GitHub Release
         if: github.ref == 'refs/heads/3d/main'
@@ -153,9 +153,11 @@ jobs:
         run: |
           gh release view android-3d-latest >/dev/null 2>&1 || gh release create android-3d-latest --title "BOBO Belajar 3D Android (build terbaru)" --notes "Build otomatis dari GitHub Actions, signing debug. Untuk rilis, tanda tangani dengan upload key." --prerelease
           for a in $(gh release view android-3d-latest --json assets --jq '.assets[].name'); do gh release delete-asset android-3d-latest "$a" -y; done
-          cp build/app/outputs/flutter-apk/app-release.apk bobo-belajar-3d-${GITHUB_SHA::7}-debugsigned.apk
-          cp build/app/outputs/bundle/release/app-release.aab bobo-belajar-3d-${GITHUB_SHA::7}-unsigned.aab
-          gh release upload android-3d-latest bobo-belajar-3d-${GITHUB_SHA::7}-debugsigned.apk bobo-belajar-3d-${GITHUB_SHA::7}-unsigned.aab --clobber
+          S=${GITHUB_SHA::7}
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk bobo-belajar-3d-$S-arm64-v8a-debugsigned.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk bobo-belajar-3d-$S-armeabi-v7a-debugsigned.apk
+          cp build/app/outputs/bundle/release/app-release.aab bobo-belajar-3d-$S-unsigned.aab
+          gh release upload android-3d-latest bobo-belajar-3d-$S-*.apk bobo-belajar-3d-$S-unsigned.aab --clobber
 
   emulator:
     needs: world
@@ -210,3 +212,11 @@ jobs:
         with:
           name: emulator-results
           path: mobile/emu
+      - name: Publish hasil emulator
+        if: always() && github.ref == 'refs/heads/3d/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zip -qr emulator-results.zip emu
+          gh release view emulator-3d-results >/dev/null 2>&1 || gh release create emulator-3d-results --title "Hasil uji emulator BOBO Belajar 3D" --notes "Tangkapan layar dan metrik dari emulator CI, bukan rilis." --prerelease
+          gh release upload emulator-3d-results emulator-results.zip --clobber

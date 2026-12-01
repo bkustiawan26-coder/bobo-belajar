@@ -110,6 +110,8 @@ if world_pck.exists():
         g = g.replace('applicationId = "id.bobo.bobo_belajar"', 'applicationId = "id.bobo.bobo_belajar3d"')
         if "org.godotengine:godot" not in g:
             g = g.rstrip() + '\n\ndependencies {\n    implementation("org.godotengine:godot:' + os.environ.get("GODOT_LIB", "4.4.1.stable") + '")\n}\n'
+        if "useLegacyPackaging" not in g:
+            g = g.replace("android {", 'android {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n', 1)
         if "noCompress" not in g:
             g = g.replace("android {", 'android {\n    androidResources {\n        noCompress += listOf("pck")\n    }\n', 1)
         if "proguard-rules.pro" not in g:

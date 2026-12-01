@@ -39,5 +39,7 @@ SESSION=$(grep -c '"type":"session_start"' $OUT/events.jsonl || true)
 COMPLETED=$(grep -c '"type":"lesson_completed"' $OUT/events.jsonl || true)
 FATAL=$(grep -c "FATAL EXCEPTION" $OUT/logcat.txt || true)
 echo "autotest_done=$DONE answers=$ANSWERS session_start=$SESSION lesson_completed=$COMPLETED fatal=$FATAL" | tee -a $OUT/metrics.txt
-grep '"stage":"done"' $OUT/events.jsonl | tail -1 >> $OUT/metrics.txt
+grep -E '"stage":"(start|outdoor|lesson|done)"' $OUT/events.jsonl >> $OUT/metrics.txt
+adb shell dumpsys gfxinfo $PKG > $OUT/gfxinfo.txt 2>&1
+adb shell getprop ro.build.version.sdk >> $OUT/metrics.txt
 [ "$DONE" = "1" ] && [ "$SESSION" -ge 1 ] && [ "$ANSWERS" -ge 5 ] && [ "$FATAL" = "0" ]

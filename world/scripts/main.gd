@@ -94,11 +94,29 @@ func _route_start() -> void:
 	if OS.get_environment("BOBO_WORLD_TOUR") == "":
 		guide_intro()
 
+func _fps_window(seconds: float) -> Dictionary:
+	var samples: Array = []
+	var t := 0.0
+	while t < seconds:
+		await get_tree().create_timer(0.5).timeout
+		t += 0.5
+		samples.append(Engine.get_frames_per_second())
+	var total := 0.0
+	var lo := 1000.0
+	for f in samples:
+		total += float(f)
+		lo = minf(lo, float(f))
+	return {"avg": snappedf(total / maxf(1.0, samples.size()), 0.1), "min": lo, "samples": samples.size()}
+
 func _autotest() -> void:
-	Bridge.send("autotest", {"stage": "start"})
+	Bridge.send("autotest", {"stage": "start", "quality": Game.quality, "screen": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+	await get_tree().create_timer(3.0).timeout
 	player.move_input = Vector2(0, -1)
-	await get_tree().create_timer(2.0).timeout
+	var walk := await _fps_window(6.0)
+	player.move_input = Vector2(0.6, -0.8)
+	var walk2 := await _fps_window(6.0)
 	player.move_input = Vector2.ZERO
+	Bridge.send("autotest", {"stage": "outdoor", "fps_avg": (float(walk["avg"]) + float(walk2["avg"])) / 2.0, "fps_min": minf(float(walk["min"]), float(walk2["min"])), "quality": Game.quality, "static_memory": OS.get_static_memory_usage()})
 	player.toggle_camera()
 	await get_tree().create_timer(1.0).timeout
 	player.toggle_camera()
@@ -113,9 +131,21 @@ func _autotest() -> void:
 	if not topic.is_empty():
 		lesson_ui.auto = true
 		start_lesson(topic, "math")
+		var lesson_samples: Array = []
+		var acc := 0.0
 		while lesson_active():
 			await get_tree().process_frame
-	Bridge.send("autotest", {"stage": "done", "fps": Engine.get_frames_per_second(), "static_memory": OS.get_static_memory_usage(), "video_memory": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)})
+			acc += get_process_delta_time()
+			if acc >= 0.5:
+				acc = 0.0
+				lesson_samples.append(Engine.get_frames_per_second())
+		var lt := 0.0
+		var lmin := 1000.0
+		for f in lesson_samples:
+			lt += float(f)
+			lmin = minf(lmin, float(f))
+		Bridge.send("autotest", {"stage": "lesson", "fps_avg": snappedf(lt / maxf(1.0, lesson_samples.size()), 0.1), "fps_min": lmin if lesson_samples.size() > 0 else 0.0, "samples": lesson_samples.size(), "quality": Game.quality})
+	Bridge.send("autotest", {"stage": "done", "quality": Game.quality, "fps": Engine.get_frames_per_second(), "static_memory": OS.get_static_memory_usage(), "video_memory": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)})
 	Game.flush_profile()
 	await get_tree().create_timer(2.0).timeout
 	Bridge.finish("autotest")
