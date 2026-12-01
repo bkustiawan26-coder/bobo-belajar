@@ -147,7 +147,7 @@ static func bench(parent: Node, pos: Vector3, yaw: float) -> void:
 static func lamp(parent: Node, pos: Vector3, lights: Array) -> void:
 	var metal := P.mat(Color("#2b3340"), 0.35)
 	P.cyl(parent, 0.13, 0.35, pos + Vector3(0, 0.17, 0), Color("#2b3340"), true)
-	var pole := P.cyl(parent, 0.06, 3.4, pos + Vector3(0, 1.85, 0), Color("#2b3340"))
+	var pole := P.cyl(parent, 0.06, 3.4, pos + Vector3(0, 1.85, 0), Color("#2b3340"), true)
 	pole.material_override = metal
 	var arm := P.bbox(parent, Vector3(0.6, 0.05, 0.05), pos + Vector3(0.25, 3.5, 0), metal, 0.02)
 	arm.name = "LampArm"

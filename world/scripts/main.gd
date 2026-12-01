@@ -129,7 +129,11 @@ func _autotest() -> void:
 		if not topic.is_empty():
 			break
 	if not topic.is_empty():
+		enter_building("math")
+		var room := await _fps_window(6.0)
+		Bridge.send("autotest", {"stage": "classroom", "fps_avg": room["avg"], "fps_min": room["min"], "quality": Game.quality})
 		lesson_ui.auto = true
+		lesson_ui.auto_delay = float(Game.context.get("autotest_delay", 0.0))
 		start_lesson(topic, "math")
 		var lesson_samples: Array = []
 		var acc := 0.0

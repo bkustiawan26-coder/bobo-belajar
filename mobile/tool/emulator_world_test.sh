@@ -17,8 +17,8 @@ START=$(date +%s)
 adb shell am start -W -n $PKG/id.bobo.bobo_belajar.WorldActivity | tee $OUT/start_world.txt
 END=$(date +%s)
 echo "launch_seconds=$((END-START))" | tee $OUT/metrics.txt
-for i in 1 2 3 4 5 6; do
-  sleep 15
+for i in $(seq -w 1 20); do
+  sleep 4
   adb exec-out screencap -p > $OUT/emu_world_$i.png
 done
 DONE=0
@@ -39,7 +39,10 @@ SESSION=$(grep -c '"type":"session_start"' $OUT/events.jsonl || true)
 COMPLETED=$(grep -c '"type":"lesson_completed"' $OUT/events.jsonl || true)
 FATAL=$(grep -c "FATAL EXCEPTION" $OUT/logcat.txt || true)
 echo "autotest_done=$DONE answers=$ANSWERS session_start=$SESSION lesson_completed=$COMPLETED fatal=$FATAL" | tee -a $OUT/metrics.txt
-grep -E '"stage":"(start|outdoor|lesson|done)"' $OUT/events.jsonl >> $OUT/metrics.txt
+grep -E '"stage":"(start|outdoor|classroom|lesson|done)"' $OUT/events.jsonl >> $OUT/metrics.txt
 adb shell dumpsys gfxinfo $PKG > $OUT/gfxinfo.txt 2>&1
 adb shell getprop ro.build.version.sdk >> $OUT/metrics.txt
+adb shell wm size >> $OUT/metrics.txt
+grep -m1 "OpenGL API" $OUT/logcat.txt >> $OUT/metrics.txt
+echo "shader_link_errors=$(grep -c 'Program linking failed' $OUT/logcat.txt)" >> $OUT/metrics.txt
 [ "$DONE" = "1" ] && [ "$SESSION" -ge 1 ] && [ "$ANSWERS" -ge 5 ] && [ "$FATAL" = "0" ]

@@ -33,6 +33,7 @@ var activity: Activity3D
 var examples_seen := 0
 var active := false
 var auto := false
+var auto_delay := 0.0
 var result: Dictionary = {}
 var input_field: LineEdit
 var multi_sel: Dictionary = {}
@@ -164,7 +165,7 @@ func _explore() -> void:
 	if pts.is_empty():
 		_btn("Lanjut ➜", _advance)
 		if auto:
-			_advance.call_deferred()
+			_auto_go(_advance)
 		return
 	explore_left = pts.size()
 	for i in pts.size():
@@ -180,7 +181,7 @@ func _explore() -> void:
 		for orb in stage_node.get_children():
 			if orb is Card3D:
 				orb.press()
-		_advance.call_deferred()
+		_auto_go(_advance)
 
 func _orb(orb: Card3D, text: String) -> void:
 	if orb.locked:
@@ -225,7 +226,7 @@ func _explain_step() -> void:
 		return
 	if auto:
 		explain_i = explain_lines.size()
-		_advance.call_deferred()
+		_auto_go(_advance)
 		return
 	var line: Dictionary = explain_lines[explain_i]
 	_text(str(line["kind"]), 20, UI.ACCENT, true)
@@ -280,7 +281,7 @@ func _observe() -> void:
 	_ask_row()
 	if auto:
 		Game.record("observe")
-		_advance.call_deferred()
+		_auto_go(_advance)
 
 func _practice() -> void:
 	_clear_stage()
@@ -337,7 +338,7 @@ func _challenge() -> void:
 	_text("Ketuk benda di depan kelas untuk menjawab.", 20, Color(0.45, 0.45, 0.55))
 	_ask_row()
 	if auto:
-		activity.auto_solve.call_deferred()
+		_auto_go(activity.auto_solve)
 
 func _challenge_done(ok: bool, tries: int) -> void:
 	if not active:
@@ -353,7 +354,7 @@ func _challenge_done(ok: bool, tries: int) -> void:
 	_teacher_say("Hebat! Kamu berhasil." if ok else "Tidak apa-apa, kita lanjut ya.")
 	_btn("Lanjut ke asesmen ➜", _advance)
 	if auto:
-		_advance.call_deferred()
+		_auto_go(_advance)
 
 func _next_challenge_q() -> void:
 	if queue.is_empty():
@@ -376,7 +377,7 @@ func _assessment() -> void:
 	_teacher_say(t)
 	_btn("Mulai asesmen ➜", _next_assessment)
 	if auto:
-		_next_assessment.call_deferred()
+		_auto_go(_next_assessment)
 
 func _next_assessment() -> void:
 	if queue.is_empty():
@@ -438,7 +439,15 @@ func _show_question(q: Dictionary, stage: String, title: String) -> void:
 		body.add_child(hb)
 		_ask_row()
 	if auto:
-		_answer.call_deferred(stage, _auto_response(q))
+		_auto_go(_answer.bind(stage, _auto_response(q)))
+
+func _auto_go(c: Callable) -> void:
+	if auto_delay <= 0.0:
+		c.call_deferred()
+		return
+	await get_tree().create_timer(auto_delay).timeout
+	if is_instance_valid(self) and c.is_valid():
+		c.call()
 
 func _auto_response(q: Dictionary) -> Dictionary:
 	var ans: Dictionary = q.get("answer", {})
@@ -497,7 +506,7 @@ func _feedback(ok: bool, q: Dictionary, response: Dictionary, retry: bool) -> vo
 func _after_feedback(next: Callable) -> void:
 	_btn("Lanjut ➜", next)
 	if auto:
-		next.call_deferred()
+		_auto_go(next)
 
 func _finish() -> void:
 	_clear_stage()
@@ -539,7 +548,7 @@ func _finish() -> void:
 				close()
 				main.start_lesson(nxt, building), UI.GOOD)
 	if auto:
-		close.call_deferred()
+		_auto_go(close)
 
 func close() -> void:
 	if not active:

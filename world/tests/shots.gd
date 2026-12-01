@@ -25,7 +25,7 @@ func _ready() -> void:
 	await snap("01_sambutan")
 	main.hud.hide_dialog()
 	var p: Player = main.player
-	p.teleport(Vector3(2.5, 0.2, 12.5), 0.2)
+	p.teleport(Vector3(2.5, 0.2, 10.8), 0.2)
 	p.pitch.rotation.x = deg_to_rad(-10)
 	await wait(20)
 	await snap("02_alun_alun")

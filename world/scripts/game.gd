@@ -29,6 +29,8 @@ var _fps_timer := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_name() == "Android":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	context = Bridge.context
 	var p = context.get("profile", {})
 	profile = (p if typeof(p) == TYPE_DICTIONARY else {}).duplicate(true)
