@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
-import '../core/api.dart';
+import '../core/models.dart';
 
 class WorldOutcome {
   const WorldOutcome({required this.opened, this.imported = 0, this.message});
