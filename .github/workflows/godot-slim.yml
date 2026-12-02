@@ -64,11 +64,28 @@ jobs:
         run: |
           pip install scons==4.8.1
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+      - name: Swappy frame pacing
+        working-directory: godot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/swappy && cd /tmp/swappy
+          gh release download -R godotengine/godot-swappy --pattern "*" || true
+          ls -la
+          for f in *.7z *.zip *.tar.gz; do [ -f "$f" ] && 7z x -y "$f" >/dev/null; done
+          cd -
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            src=$(find /tmp/swappy -path "*/$abi/libswappy_static.a" | head -1)
+            if [ -n "$src" ]; then mkdir -p thirdparty/swappy-frame-pacing/$abi; cp "$src" thirdparty/swappy-frame-pacing/$abi/; fi
+          done
+          ls -laR thirdparty/swappy-frame-pacing || true
       - name: Build libgodot_android.so
         working-directory: godot
         run: |
           OPTS=$(grep -v '^\s*$' ../tools/godot-slim/profile.txt | tr '\n' ' ')
-          scons platform=android target=template_release arch=${{ matrix.arch }} $OPTS -j$(nproc)
+          SW=$([ -f thirdparty/swappy-frame-pacing/${{ matrix.abi }}/libswappy_static.a ] && echo "swappy=yes" || echo "swappy=no")
+          echo "$SW"
+          scons platform=android target=template_release arch=${{ matrix.arch }} $OPTS $SW -j$(nproc)
           ls -la platform/android/java/lib/libs/release/${{ matrix.abi }}/
       - uses: actions/upload-artifact@v4
         with:
