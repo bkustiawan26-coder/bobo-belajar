@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'core/theme.dart';
 import 'screens/child/child_shell.dart';
+import 'screens/export_screen.dart';
 import 'screens/parent/parent_shell.dart';
 import 'screens/profiles_screen.dart';
 import 'screens/setup_screens.dart';
@@ -40,6 +41,10 @@ class _Root extends StatelessWidget {
   Widget build(BuildContext context) {
     final mode = context.select<AppState, AppMode>((s) => s.mode);
     final error = context.select<AppState, Object?>((s) => s.loadError);
+    final exporting = context.select<AppState, bool>((s) => s.exportRequest != null && s.mode != AppMode.loading);
+    if (exporting) {
+      return const ExportScreen();
+    }
     final Widget screen = switch (mode) {
       AppMode.loading => Scaffold(body: Center(child: error == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(24), child: Text('Materi aplikasi gagal dimuat: $error', textAlign: TextAlign.center)))),
       AppMode.setup => const SetupScreen(),

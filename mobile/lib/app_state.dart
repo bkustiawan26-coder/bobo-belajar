@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'core/api.dart';
+import 'core/data_export.dart';
 import 'core/local_db.dart';
 import 'core/models.dart';
 import 'core/speech.dart';
@@ -14,15 +15,18 @@ enum AppMode { loading, setup, profiles, child, parent }
 const uuidGen = Uuid();
 
 class AppState extends ChangeNotifier {
-  AppState({LocalDb? db, LocalStore? store, Future<Content> Function()? contentLoader})
+  AppState({LocalDb? db, LocalStore? store, Future<Content> Function()? contentLoader, Future<ExportRequest?> Function()? exportProbe})
       : db = db ?? LocalDb(),
         _store = store,
-        _contentLoader = contentLoader ?? Content.load;
+        _contentLoader = contentLoader ?? Content.load,
+        _exportProbe = exportProbe ?? DataExport.pending;
 
   final LocalDb db;
   final LocalStore? _store;
   final Future<Content> Function() _contentLoader;
+  final Future<ExportRequest?> Function() _exportProbe;
   late LocalEngine engine;
+  ExportRequest? exportRequest;
   AppMode mode = AppMode.loading;
   bool hasPin = false;
   bool parentUnlocked = false;
@@ -43,11 +47,29 @@ class AppState extends ChangeNotifier {
       hasPin = await engine.hasPin();
       await _loadVoice();
       await _reloadChildren();
+      exportRequest = await _exportProbe();
       mode = hasPin ? AppMode.profiles : AppMode.setup;
     } catch (e) {
       loadError = e;
     }
     notifyListeners();
+  }
+
+  Future<bool> answerExport(bool allow) async {
+    final req = exportRequest;
+    if (req == null) {
+      return false;
+    }
+    var sent = false;
+    if (allow && children.isNotEmpty) {
+      sent = await DataExport.deliver(await DataExport.payload(engine));
+    }
+    if (!sent) {
+      await DataExport.cancel();
+    }
+    exportRequest = null;
+    notifyListeners();
+    return sent;
   }
 
   Future<void> _loadVoice() async {

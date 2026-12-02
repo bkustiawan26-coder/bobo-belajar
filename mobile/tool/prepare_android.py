@@ -74,5 +74,40 @@ elif groovy.exists():
     g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", g)
     groovy.write_text(g, encoding="utf-8")
 
+export_src = root / "tool" / "android-export"
+if export_src.exists():
+    text = manifest.read_text(encoding="utf-8")
+    if "id.bobo.action.EXPORT_DATA" not in text:
+        export_filter = (
+            '            <intent-filter>\n'
+            '                <action android:name="id.bobo.action.EXPORT_DATA"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '            </intent-filter>\n'
+        )
+        text = text.replace("        </activity>", export_filter + "        </activity>", 1)
+        provider = (
+            '        <provider\n'
+            '            android:name="androidx.core.content.FileProvider"\n'
+            '            android:authorities="${applicationId}.export"\n'
+            '            android:exported="false"\n'
+            '            android:grantUriPermissions="true">\n'
+            '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/export_paths" />\n'
+            '        </provider>\n'
+        )
+        text = text.replace("    </application>", provider + "    </application>", 1)
+        manifest.write_text(text, encoding="utf-8")
+    kotlin_dir = app_dir / "src" / "main" / "kotlin" / "id" / "bobo" / "bobo_belajar"
+    kotlin_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(export_src / "MainActivity.kt", kotlin_dir / "MainActivity.kt")
+    xml_dir = app_dir / "src" / "main" / "res" / "xml"
+    xml_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(export_src / "export_paths.xml", xml_dir / "export_paths.xml")
+    if kts.exists():
+        g = kts.read_text(encoding="utf-8")
+        if "androidx.core:core-ktx" not in g:
+            g = g.rstrip() + '\n\ndependencies {\n    implementation("androidx.core:core-ktx:1.13.1")\n}\n'
+            kts.write_text(g, encoding="utf-8")
+    print("Ekspor data ke BOBO Belajar 3D dipasang.")
+
 signed = (root / "android" / "key.properties").exists()
 print(f"Android disiapkan (mode lokal, tanpa izin internet), signing {'rilis' if signed else 'debug'}.")
