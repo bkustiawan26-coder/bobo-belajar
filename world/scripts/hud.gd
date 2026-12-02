@@ -36,6 +36,9 @@ var modal: Control
 var modal_body: VBoxContainer
 var modal_title: Label
 var toasts: VBoxContainer
+var toast_queue: Array = []
+var toast_busy := false
+var menu: Control
 var blockers: Array = []
 var immersive := false
 var show_btn: Button
@@ -74,9 +77,11 @@ func build(m: Node, p: Player) -> void:
 	fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(fps_label)
 	toasts = UI.vbox(8)
-	toasts.anchor_left = 0.32
-	toasts.anchor_right = 0.68
-	toasts.offset_top = 150
+	toasts.anchor_left = 1
+	toasts.anchor_right = 1
+	toasts.offset_left = -440 - margin.x
+	toasts.offset_right = -margin.x
+	toasts.offset_top = margin.y + 92
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toasts)
 	_dialog()
@@ -91,7 +96,9 @@ func build(m: Node, p: Player) -> void:
 	show_btn.visible = false
 	show_btn.pressed.connect(func(): set_immersive(false))
 	root.add_child(show_btn)
-	blockers = [btn_jump, btn_interact, btn_camera, btn_run, top, top_right, dialog, modal, show_btn]
+	blockers = [btn_jump, btn_interact, btn_camera, btn_run, top, top_right, dialog, modal, show_btn, menu]
+	root.move_child(menu, root.get_child_count() - 1)
+	root.move_child(toasts, root.get_child_count() - 1)
 	Game.rewards_earned.connect(_on_rewards)
 	refresh_xp()
 
@@ -266,17 +273,77 @@ func _top_buttons() -> void:
 	top_right = UI.hbox(4)
 	top_right.anchor_left = 1
 	top_right.anchor_right = 1
-	top_right.offset_left = -560 - margin.x
+	top_right.offset_left = -330 - margin.x
 	top_right.offset_right = -margin.x
 	top_right.offset_top = margin.y
 	top_right.offset_bottom = margin.y + 80
 	top_right.alignment = BoxContainer.ALIGNMENT_END
 	hud_layer.add_child(top_right)
-	for spec in [["target", "Misi", "missions"], ["map", "Peta", "map"], ["book", "Paspor", "passport"], ["shirt", "Avatar", "avatar"], ["gear", "Atur", "settings"], ["hide", "Layar", "immersive"], ["exit", "Keluar", "exit"]]:
-		var b := _icon_button(spec[0], spec[1], Color(0.75, 0.2, 0.2, 0.85) if spec[2] == "exit" else NAVY)
+	for spec in [["target", "Misi", "missions"], ["map", "Peta", "map"], ["shirt", "Avatar", "avatar"], ["menu", "Menu", "menu"]]:
+		var b := _icon_button(spec[0], spec[1], NAVY)
 		var key: String = spec[2]
 		b.pressed.connect(func(): _on_top(key))
 		top_right.add_child(b)
+	_menu()
+
+func _menu() -> void:
+	menu = Control.new()
+	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu.visible = false
+	root.add_child(menu)
+	var catcher := ColorRect.new()
+	catcher.color = Color(0, 0, 0, 0.25)
+	catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	catcher.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and not e.pressed) or (e is InputEventScreenTouch and not e.pressed):
+			close_menu())
+	menu.add_child(catcher)
+	var card := UI.panel(Color(1, 1, 1, 0.98), 22, 12)
+	card.anchor_left = 1
+	card.anchor_right = 1
+	card.offset_left = -330 - margin.x
+	card.offset_right = -margin.x
+	card.offset_top = margin.y + 84
+	menu.add_child(card)
+	var v := UI.vbox(4)
+	card.add_child(v)
+	for spec in [["book", "Paspor Belajar", "passport"], ["medal", "Lencana", "badges"], ["home", "Pojok Saya", "room"], ["game", "Mini-game", "games"], ["story", "Pojok Cerita", "stories"], ["speed", "Uji performa", "benchmark"], ["gear", "Pengaturan", "settings"], ["hide", "Sembunyikan tombol", "immersive"], ["replay", "Ulangi tutorial", "tutorial"], ["exit", "Keluar", "exit"]]:
+		var row := Button.new()
+		row.focus_mode = Control.FOCUS_NONE
+		row.custom_minimum_size = Vector2(0, 54)
+		var bg := Color(0.95, 0.96, 0.99) if spec[2] != "exit" else Color(0.99, 0.92, 0.92)
+		row.add_theme_stylebox_override("normal", UI.box(bg, 14, Color(0, 0, 0, 0), 0, 10))
+		row.add_theme_stylebox_override("hover", UI.box(bg.darkened(0.04), 14, Color(0, 0, 0, 0), 0, 10))
+		row.add_theme_stylebox_override("pressed", UI.box(bg.darkened(0.1), 14, Color(0, 0, 0, 0), 0, 10))
+		var h := UI.hbox(12)
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 14
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(h)
+		var ic := Icon.new(spec[0], NAVY_SOLID if spec[2] != "exit" else UI.BAD)
+		ic.custom_minimum_size = Vector2(28, 28)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var l := UI.label(spec[1], 20, UI.INK if spec[2] != "exit" else UI.BAD, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(l)
+		var key: String = spec[2]
+		row.pressed.connect(func():
+			close_menu()
+			_on_top(key))
+		v.add_child(row)
+
+func open_menu() -> void:
+	menu.visible = true
+	_set_controls(false)
+
+func close_menu() -> void:
+	if not menu.visible:
+		return
+	menu.visible = false
+	_set_controls(not overlay_open() and not main.lesson_active())
 
 func _area_banner() -> void:
 	area_box = PanelContainer.new()
@@ -412,6 +479,9 @@ func _overlay_changed() -> void:
 		main.lesson_ui.set_covered(overlay_open())
 
 func back() -> bool:
+	if menu.visible:
+		close_menu()
+		return true
 	if modal.visible:
 		close_modal()
 		return true
@@ -468,16 +538,33 @@ func set_immersive(on: bool) -> void:
 	show_btn.visible = on
 
 func toast(text: String, color: Color = UI.GOOD) -> void:
-	var p := UI.panel(Color(color.r, color.g, color.b, 0.94), 20, 12)
-	var l := UI.label(text, 21, Color.WHITE, true)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_queue.append([text, color])
+	if not toast_busy:
+		_next_toast()
+
+func _next_toast() -> void:
+	if toast_queue.is_empty():
+		toast_busy = false
+		return
+	toast_busy = true
+	var item: Array = toast_queue.pop_front()
+	var color: Color = item[1]
+	var p := UI.panel(Color(color.r, color.g, color.b, 0.95), 18, 12)
+	var l := UI.label(str(item[0]), 20, Color.WHITE, true)
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.add_child(p)
+	p.modulate.a = 0.0
+	p.position.x = 40.0
 	var tw := create_tween()
-	tw.tween_interval(3.0)
-	tw.tween_property(p, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(p.queue_free)
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.parallel().tween_property(p, "position:x", 0.0, 0.25)
+	tw.tween_interval(2.4 if toast_queue.is_empty() else 1.8)
+	tw.tween_property(p, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func():
+		p.queue_free()
+		_next_toast())
 
 func show_area(text: String) -> void:
 	area_label.text = text
@@ -523,10 +610,14 @@ func _on_camera() -> void:
 
 func _on_top(key: String) -> void:
 	match key:
+		"menu":
+			open_menu()
 		"exit":
 			main.ask_exit()
 		"immersive":
 			set_immersive(true)
+		"tutorial":
+			main.start_tutorial(true)
 		_:
 			main.open_panel(key)
 

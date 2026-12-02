@@ -2,6 +2,7 @@ class_name Mats
 extends RefCounted
 
 static var _cache: Dictionary = {}
+static var tex_cache_hits := 0
 
 const FOLIAGE_SHADER := """
 shader_type spatial;
@@ -123,6 +124,16 @@ static func blob(strength: float = 0.38) -> ShaderMaterial:
 static func _noise_tex(key: String, size: int, freq: float, ramp: Array, octaves: int = 4, kind: int = FastNoiseLite.TYPE_SIMPLEX_SMOOTH, cellular: bool = false) -> Texture2D:
 	if _cache.has("tex:" + key):
 		return _cache["tex:" + key]
+	var sig := "v1|%s|%d|%.4f|%s|%d|%d|%s" % [key, size, freq, str(ramp), octaves, kind, cellular]
+	var path := "user://texcache/%s.png" % sig.md5_text()
+	if FileAccess.file_exists(path):
+		var cached := Image.load_from_file(path)
+		if cached and not cached.is_empty():
+			cached.generate_mipmaps()
+			var it := ImageTexture.create_from_image(cached)
+			_cache["tex:" + key] = it
+			tex_cache_hits += 1
+			return it
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_CELLULAR if cellular else kind
 	n.frequency = freq
@@ -144,6 +155,13 @@ static func _noise_tex(key: String, size: int, freq: float, ramp: Array, octaves
 	t.color_ramp = g
 	t.generate_mipmaps = true
 	_cache["tex:" + key] = t
+	t.changed.connect(func():
+		var img := t.get_image()
+		if img and not img.is_empty():
+			DirAccess.make_dir_recursive_absolute("user://texcache")
+			var copy := img.duplicate()
+			copy.clear_mipmaps()
+			copy.save_png(path), CONNECT_ONE_SHOT)
 	return t
 
 static func textured(key: String, tex: Texture2D, scale: float, rough: float = 0.9, tint: Color = Color.WHITE) -> StandardMaterial3D:

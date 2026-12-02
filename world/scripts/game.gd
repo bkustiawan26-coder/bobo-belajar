@@ -12,6 +12,7 @@ const BUILDINGS := [
 	{"key": "social", "title": "Balai IPS dan Pancasila", "color": Color(0.85, 0.3, 0.3), "teacher": {"name": "Pak Dimas", "gender": "m", "skin": 1, "hair": "short", "hair_color": Color(0.08, 0.06, 0.05), "shirt": Color(0.72, 0.42, 0.2), "batik": true, "pants": Color(0.2, 0.2, 0.2), "glasses": false, "coat": false, "hat": "peci", "greeting": "Assalamualaikum dan salam sejahtera! Saya Pak Dimas. Ayo mengenal Indonesia dan sesama."}},
 	{"key": "library", "title": "Perpustakaan Digital", "color": Color(0.25, 0.55, 0.95), "teacher": {"name": "Bu Laila", "gender": "f", "skin": 2, "hair": "hijab", "hair_color": Color(0.35, 0.75, 0.55), "shirt": Color(0.3, 0.6, 0.95), "pants": Color(0.2, 0.25, 0.4), "glasses": false, "coat": false, "hat": "", "greeting": "Halo, selamat datang di perpustakaan. Saya Bu Laila. Pilih mata pelajaran yang ingin kamu pelajari."}},
 	{"key": "hall", "title": "Aula Prestasi", "color": Color(0.95, 0.75, 0.2), "teacher": {"name": "Pak Yusuf", "gender": "m", "skin": 0, "hair": "short", "hair_color": Color(0.5, 0.5, 0.5), "shirt": Color(0.25, 0.35, 0.6), "pants": Color(0.2, 0.2, 0.25), "glasses": true, "coat": false, "hat": "", "greeting": "Selamat datang di Aula Prestasi. Saya Pak Yusuf, kepala sekolah. Lihat paspor belajarmu di sini."}},
+	{"key": "mengaji", "title": "Ruang Mengaji", "color": Color(0.08, 0.5, 0.24), "teacher": {"name": "Bu Aisyah", "gender": "f", "skin": 1, "hair": "hijab", "hair_color": Color(0.1, 0.45, 0.28), "shirt": Color(0.92, 0.96, 0.92), "batik": false, "pants": Color(0.2, 0.3, 0.25), "glasses": false, "coat": false, "hat": "", "greeting": "Assalamualaikum! Saya Bu Aisyah. Yuk mengenal huruf hijaiyah bersama."}},
 ]
 
 const DEFAULT_SETTINGS := {"quality": "auto", "sensitivity": 1.0, "invert_y": false, "camera": "third", "voice": true, "text_scale": 1.0, "left_handed": false, "show_fps": false}
@@ -20,6 +21,8 @@ var context: Dictionary = {}
 var profile: Dictionary = {}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var quality := "balanced"
+var calm := false
+var benchmarking := false
 var font: FontFile
 var font_bold: FontFile
 var _profile_dirty := false
@@ -70,7 +73,7 @@ func subjects_in(key: String) -> Array:
 func lesson_buildings() -> Array:
 	var out := []
 	for b in BUILDINGS:
-		if b["key"] in ["plaza", "hall"]:
+		if b["key"] in ["plaza", "hall", "mengaji"]:
 			continue
 		if not subjects_in(b["key"]).is_empty():
 			out.append(b)
@@ -116,7 +119,12 @@ func _process(delta: float) -> void:
 	if _save_timer > 20.0:
 		_save_timer = 0.0
 		flush_profile()
-	if settings.get("quality", "auto") == "auto":
+	var cap := 30 if (calm or str(settings.get("quality", "auto")) == "low") and not benchmarking else 0
+	if Engine.max_fps != cap:
+		Engine.max_fps = cap
+		_fps_samples.clear()
+		_fps_timer = 0.0
+	if settings.get("quality", "auto") == "auto" and cap == 0 and not benchmarking:
 		_auto_quality(delta)
 
 func _auto_quality(delta: float) -> void:

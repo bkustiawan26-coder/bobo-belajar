@@ -87,7 +87,7 @@ func _cycle() -> void:
 		var a := TAU * i / n
 		var c := card(spin, items[i], Vector3(sin(a) * r, 1.4, cos(a) * r), PALETTE[i % PALETTE.size()], 1.3)
 		c.rotation.y = a
-		var arrow := P.label(spin, "➜", Vector3(sin(a + PI / n) * r, 1.4, cos(a + PI / n) * r), 80, Color(1, 0.6, 0.1), Color.WHITE)
+		var arrow := P.label(spin, "→", Vector3(sin(a + PI / n) * r, 1.4, cos(a + PI / n) * r), 80, Color(1, 0.6, 0.1), Color.WHITE)
 		arrow.rotation.y = a + PI / n + PI / 2
 
 func _steps() -> void:
@@ -104,7 +104,7 @@ func _steps() -> void:
 		else:
 			card(spin, items[i], Vector3(x, y, 0), PALETTE[i % PALETTE.size()], w)
 			if i < n - 1:
-				P.label(spin, "➜", Vector3(x + w / 2.0 + gap / 2.0, y, 0.1), 70, Color(1, 0.6, 0.1), Color.WHITE)
+				P.label(spin, "→", Vector3(x + w / 2.0 + gap / 2.0, y, 0.1), 70, Color(1, 0.6, 0.1), Color.WHITE)
 
 func _compare() -> void:
 	var groups: Array = figure.get("groups", figure.get("sets", []))

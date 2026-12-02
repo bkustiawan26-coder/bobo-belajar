@@ -113,14 +113,20 @@ func _scene_tests() -> void:
 	main = packed.instantiate()
 	add_child(main)
 	await frames(10)
+	var guard_w := 0
+	while not main.warmed and guard_w < 300:
+		await frames(1)
+		guard_w += 1
+	await frames(3)
+	check(main.warmed, "pemanasan shader selesai")
 	var campus: Campus = main.campus
-	check(campus.doors.size() == 6, "6 gedung punya pintu")
-	check(campus.interiors.size() == 6, "6 ruang kelas interior")
-	check(main.npcs.size() == 6 and main.guide != null, "6 guru NPC + pemandu")
+	check(campus.doors.size() == 7, "7 gedung punya pintu (termasuk Ruang Mengaji)")
+	check(campus.interiors.size() == 7, "7 ruang interior")
+	check(main.npcs.size() == 7 and main.guide != null, "7 guru NPC + pemandu")
 	var names := {}
 	for k in main.npcs:
 		names[main.npcs[k].display_name] = true
-	check(names.size() == 6, "nama guru berbeda-beda")
+	check(names.size() == 7, "nama guru berbeda-beda")
 	var p: Player = main.player
 	main.hud.hide_dialog()
 	await frames(5)
@@ -257,9 +263,115 @@ func _scene_tests() -> void:
 			guard += 1
 		check(not main.lesson_active(), "pelajaran sains selesai (aktivitas umum)")
 		main.exit_building("science")
+	await _feature_tests()
 	Game.flush_profile()
 	var prof_events := 0
 	for e in Bridge.events:
 		if e["type"] == "profile":
 			prof_events += 1
 	check(prof_events >= 1, "profil dunia dikirim ke aplikasi")
+
+
+func _feature_tests() -> void:
+	var hud: Hud = main.hud
+	hud.open_menu()
+	await frames(2)
+	check(hud.menu.visible, "menu ☰ terbuka")
+	main.go_back()
+	await frames(2)
+	check(not hud.menu.visible, "tombol Kembali menutup menu")
+	for i in 3:
+		hud.toast("uji %d" % i)
+	await frames(2)
+	check(hud.toasts.get_child_count() <= 1 and hud.toast_queue.size() >= 2, "notifikasi tampil satu per satu")
+	var frac := {}
+	for s in Game.subjects_in("math"):
+		for tp in s.get("topics", []):
+			if typeof(tp.get("unit")) == TYPE_DICTIONARY and not (tp["unit"] as Dictionary).is_empty():
+				frac = (tp as Dictionary).duplicate(true)
+				frac["building"] = "math"
+				break
+		if not frac.is_empty():
+			break
+	var lu: LessonUI = main.lesson_ui
+	lu.auto = false
+	main.start_lesson(frac, "math")
+	await frames(3)
+	lu.set_minimized(true)
+	check(not lu.panel.visible and lu.restore_btn.visible, "panel pelajaran bisa dikecilkan")
+	lu.set_minimized(false)
+	check(lu.panel.visible and not lu.restore_btn.visible, "panel pelajaran bisa dibuka lagi")
+	check(lu.last_said != "", "suara guru terakhir tersimpan untuk diulang")
+	var kinds := {}
+	for title in ["Kubus dan balok", "Waktu dan lama kegiatan", "Bilangan bulat", "Tata surya", "Daur air", "Jenis-jenis sudut"]:
+		kinds[Peraga.kind_for({"title": title})] = true
+	check(kinds.size() == 6 and not kinds.has(""), "6 jenis peraga 3D dikenali dari judul topik")
+	for k in kinds:
+		var pg := Peraga.new()
+		add_child(pg)
+		pg.setup(k)
+		for c in pg.controls():
+			(c[1] as Callable).call()
+		await frames(2)
+		check(pg.info.text != "", "peraga %s berjalan" % k)
+		pg.queue_free()
+	lu.close()
+	await frames(2)
+	main.tutorial.start()
+	check(main.tutorial.visible and main.tutorial.step == 0, "tutorial dimulai")
+	main.tutorial.advance()
+	check(main.tutorial.step == 1, "tutorial maju ke langkah berikutnya")
+	main.tutorial.finish()
+	check(not main.tutorial.visible and Game.settings.get("tutorial_done", false), "tutorial selesai tercatat")
+	main.enter_building("mengaji")
+	await frames(3)
+	var cards: Array = main.campus.interiors["mengaji"]["cards"]
+	check(cards.size() == 29, "29 kartu huruf hijaiyah di Ruang Mengaji")
+	(cards[1] as Card3D).press()
+	await frames(2)
+	check((Game.profile.get("hijaiyah_seen", []) as Array).has("ba"), "ketuk huruf Ba tercatat")
+	check(ResourceLoader.exists("res://audio/hijaiyah/ba.mp3"), "audio hijaiyah ikut dalam paket")
+	HijaiyahGames.sound_quiz(main, 3)
+	await frames(2)
+	check(hud.modal.visible and hud.modal_body.get_child_count() >= 3, "permainan tebak bunyi terbuka")
+	hud.close_modal()
+	main.exit_building("mengaji")
+	main.go_room()
+	await frames(3)
+	check(main.current_building == "room" and main.room != null, "masuk Pojok Saya")
+	Room.set_choice("poster", "planet")
+	main.room.refresh()
+	await frames(2)
+	check(main.room.decor.get_child_count() > 0, "hiasan Pojok Saya tampil")
+	Room.panel(main)
+	await frames(2)
+	check(hud.modal.visible, "panel hias terbuka")
+	hud.close_modal()
+	main.exit_building("room")
+	main.go_arena("hitung")
+	await frames(3)
+	var ar: MiniGames = main.arena
+	check(ar.active and ar.answer != "", "mini-game Lompat Berhitung dimulai")
+	var right: Dictionary = {}
+	for pd in ar.pads:
+		if str(pd["value"]) == ar.answer:
+			right = pd
+	main.player.teleport((right["node"] as Node3D).global_position + Vector3(0, 0.3, 0), 0.0)
+	ar.cooldown = 0.0
+	await frames(5)
+	check(ar.score == 1, "berdiri di kotak jawaban benar menambah skor")
+	ar.finish(true)
+	main.exit_building("arena")
+	check(not ar.active and main.current_building == "", "keluar dari lapangan mini-game")
+	Stories.open_book(main, Stories.BOOKS[0], 0)
+	await frames(2)
+	check(hud.modal.visible, "buku cerita terbuka")
+	hud.close_modal()
+	check(Stories.BOOKS.size() == 5, "5 buku di Pojok Cerita")
+	Game.set_setting("quality", "auto")
+	hud.open_modal("uji")
+	await frames(3)
+	check(Engine.max_fps == 30, "FPS dibatasi 30 saat jendela terbuka")
+	hud.close_modal()
+	await frames(3)
+	check(Engine.max_fps == 0, "FPS kembali bebas saat bermain")

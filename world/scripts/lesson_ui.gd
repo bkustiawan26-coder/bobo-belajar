@@ -10,6 +10,11 @@ var room: Dictionary
 var topic: Dictionary
 var teach: Teaching
 var tutor: Tutor
+var peraga: Peraga
+var replay_btn: Button
+var restore_btn: Button
+var minimized := false
+var last_said := ""
 var building := ""
 var stage_node: Node3D
 var board_title: Label3D
@@ -61,6 +66,12 @@ func build(m: Node, h: Hud) -> void:
 	steps_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	steps_progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	steps_bar.add_child(steps_progress)
+	replay_btn = _round_icon("replay", "Ulangi suara guru")
+	replay_btn.pressed.connect(replay_voice)
+	steps_bar.add_child(replay_btn)
+	var min_btn := _round_icon("down", "Kecilkan panel")
+	min_btn.pressed.connect(func(): set_minimized(true))
+	steps_bar.add_child(min_btn)
 	header = UI.label("", 24, UI.PRIMARY, true)
 	v.add_child(header)
 	var scroll := ScrollContainer.new()
@@ -70,6 +81,18 @@ func build(m: Node, h: Hud) -> void:
 	body = UI.vbox(10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
+	restore_btn = UI.button("▲  Buka panel pelajaran", UI.PRIMARY, Color.WHITE, 21, 58)
+	restore_btn.anchor_left = 1
+	restore_btn.anchor_right = 1
+	restore_btn.anchor_top = 1
+	restore_btn.anchor_bottom = 1
+	restore_btn.offset_left = -330
+	restore_btn.offset_right = -24
+	restore_btn.offset_top = -82
+	restore_btn.offset_bottom = -24
+	restore_btn.visible = false
+	restore_btn.pressed.connect(func(): set_minimized(false))
+	add_child(restore_btn)
 
 func _fit_lesson_cam() -> void:
 	var vs := get_viewport_rect().size
@@ -81,11 +104,43 @@ func _fit_lesson_cam() -> void:
 		lesson_cam.keep_aspect = Camera3D.KEEP_HEIGHT
 		lesson_cam.fov = 62.0
 
+func _round_icon(kind: String, tip: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(46, 46)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, UI.box(Color(0.9, 0.93, 0.99) if st != "pressed" else Color(0.8, 0.86, 0.97), 23, Color(0, 0, 0, 0), 0, 0))
+	var ic := Icon.new(kind, UI.PRIMARY)
+	ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ic.offset_left = 9
+	ic.offset_top = 9
+	ic.offset_right = -9
+	ic.offset_bottom = -9
+	b.add_child(ic)
+	return b
+
+func replay_voice() -> void:
+	if last_said != "":
+		Bridge.speak(last_said, teacher.gender if teacher else "f")
+		if not Bridge.has_voice():
+			hud.toast("Suara guru belum tersedia di HP ini. Baca teks di panel, ya.", Color(0.4, 0.45, 0.65))
+
+func set_minimized(m: bool) -> void:
+	minimized = m
+	panel.visible = not m and not hud.overlay_open()
+	restore_btn.visible = m and active and not hud.overlay_open()
+
 func set_covered(c: bool) -> void:
-	panel.visible = not c
+	panel.visible = not c and not minimized
+	restore_btn.visible = minimized and active and not c
 
 func blocks(pos: Vector2) -> bool:
-	return visible and panel.visible and panel.get_global_rect().has_point(pos)
+	if not visible:
+		return false
+	if panel.visible and panel.get_global_rect().has_point(pos):
+		return true
+	return restore_btn.visible and restore_btn.get_global_rect().has_point(pos)
 
 func start(t: Dictionary, r: Dictionary, npc: Npc, b: String) -> void:
 	topic = t
@@ -101,6 +156,8 @@ func start(t: Dictionary, r: Dictionary, npc: Npc, b: String) -> void:
 	_board(str(t.get("subject", "")))
 	active = true
 	visible = true
+	minimized = false
+	restore_btn.visible = false
 	panel.visible = not hud.overlay_open()
 	result = {}
 	hud.set_controls(false)
@@ -132,6 +189,7 @@ func _clear_stage() -> void:
 	for c in stage_node.get_children():
 		c.queue_free()
 	activity = null
+	peraga = null
 
 func _stage_bar() -> void:
 	var i: int = min(teach.stage_index, Teaching.STAGES.size() - 1)
@@ -143,6 +201,7 @@ func _set_header(text: String) -> void:
 	_stage_bar()
 
 func _teacher_say(text: String) -> void:
+	last_said = text
 	teacher.say("", 0.1)
 	if teacher.avatar:
 		teacher.avatar.play("talk")
@@ -178,7 +237,7 @@ func _explore() -> void:
 	_teacher_say(intro)
 	_text(intro)
 	if pts.is_empty():
-		_btn("Lanjut ➜", _advance)
+		_btn("Lanjut →", _advance)
 		if auto:
 			_auto_go(_advance)
 		return
@@ -209,7 +268,7 @@ func _orb(orb: Card3D, text: String) -> void:
 	_teacher_say(text)
 	explore_left -= 1
 	if explore_left <= 0:
-		_btn("Bagus! Lanjut ke penjelasan ➜", _advance)
+		_btn("Bagus! Lanjut ke penjelasan →", _advance)
 
 func _advance() -> void:
 	var st := teach.next_stage()
@@ -256,7 +315,7 @@ func _explain_step() -> void:
 			explain_i -= 1
 			_explain_step())
 		row.add_child(back)
-	var nxt := UI.button("Lanjut ➜" if explain_i < explain_lines.size() - 1 else "Aku paham ➜", UI.PRIMARY, Color.WHITE, 22, 58)
+	var nxt := UI.button("Lanjut →" if explain_i < explain_lines.size() - 1 else "Aku paham →", UI.PRIMARY, Color.WHITE, 22, 58)
 	nxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nxt.pressed.connect(func():
 		explain_i += 1
@@ -279,17 +338,43 @@ func _observe() -> void:
 	UI.clear(body)
 	_set_header("3. Amati peraga 3D")
 	var fig := teach.observe_figure()
-	var ob := Observe.new()
-	ob.position = Vector3(0, 0, 0.3)
-	stage_node.add_child(ob)
-	ob.setup(fig)
 	var cap := str(fig.get("caption", ""))
-	var say := "Perhatikan peraga di depan kelas. " + (cap if cap != "" else "Amati bagian-bagiannya satu per satu.")
-	_text(say)
-	_teacher_say(say)
-	_board(cap)
-	_text("Geser layar untuk melihat dari sudut lain.", 20, Color(0.45, 0.45, 0.55))
-	_btn("Sudah kuamati ➜", func():
+	var pk := Peraga.kind_for(topic)
+	if pk != "":
+		peraga = Peraga.new()
+		peraga.position = Vector3(-0.2, 0, 1.3)
+		stage_node.add_child(peraga)
+		peraga.setup(pk)
+		var say2 := "Ayo mainkan peraga di depan kelas. Ketuk tombol di bawah dan perhatikan perubahannya."
+		_text(say2)
+		_teacher_say(say2)
+		_board(cap if cap != "" else str(topic.get("title", "")))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 8)
+		flow.add_theme_constant_override("v_separation", 8)
+		body.add_child(flow)
+		for c in peraga.controls():
+			var cb: Callable = c[1]
+			var b := UI.button(str(c[0]), Color(0.4, 0.45, 0.65), Color.WHITE, 20, 54)
+			b.pressed.connect(func():
+				cb.call()
+				Game.record("peraga")
+				_teacher_say(peraga.info.text))
+			flow.add_child(b)
+		if cap != "":
+			_text(cap, 21, Color(0.35, 0.37, 0.45))
+		Bridge.send("peraga", {"topic_id": int(topic.get("id", 0)), "kind": pk})
+	else:
+		var ob := Observe.new()
+		ob.position = Vector3(0, 0, 0.3)
+		stage_node.add_child(ob)
+		ob.setup(fig)
+		var say := "Perhatikan peraga di depan kelas. " + (cap if cap != "" else "Amati bagian-bagiannya satu per satu.")
+		_text(say)
+		_teacher_say(say)
+		_board(cap)
+		_text("Geser layar untuk melihat dari sudut lain.", 20, Color(0.45, 0.45, 0.55))
+	_btn("Sudah kuamati →", func():
 		Game.record("observe")
 		Bridge.send("stage", {"topic_id": int(topic.get("id", 0)), "stage": "observe"})
 		_advance())
@@ -367,7 +452,7 @@ func _challenge_done(ok: bool, tries: int) -> void:
 	_set_header("5. Tantangan")
 	_text("🎉 Hebat, tantangan selesai!" if ok else "Tidak apa-apa. Kita lanjut, nanti bisa dicoba lagi.", 28, UI.GOOD if ok else UI.INK, true)
 	_teacher_say("Hebat! Kamu berhasil." if ok else "Tidak apa-apa, kita lanjut ya.")
-	_btn("Lanjut ke asesmen ➜", _advance)
+	_btn("Lanjut ke asesmen →", _advance)
 	if auto:
 		_auto_go(_advance)
 
@@ -390,7 +475,7 @@ func _assessment() -> void:
 	var t := "Sekarang asesmen singkat %d soal, tanpa petunjuk. Kerjakan sendiri dengan tenang, ya." % queue.size()
 	_text(t)
 	_teacher_say(t)
-	_btn("Mulai asesmen ➜", _next_assessment)
+	_btn("Mulai asesmen →", _next_assessment)
 	if auto:
 		_auto_go(_next_assessment)
 
@@ -519,7 +604,7 @@ func _feedback(ok: bool, q: Dictionary, response: Dictionary, retry: bool) -> vo
 	_teacher_say(t)
 
 func _after_feedback(next: Callable) -> void:
-	_btn("Lanjut ➜", next)
+	_btn("Lanjut →", next)
 	if auto:
 		_auto_go(next)
 
@@ -559,7 +644,7 @@ func _finish() -> void:
 	else:
 		var nxt: Dictionary = main.next_topic(topic, building)
 		if not nxt.is_empty():
-			_btn("Pelajaran berikutnya: %s ➜" % nxt.get("title", ""), func():
+			_btn("Pelajaran berikutnya: %s →" % nxt.get("title", ""), func():
 				close()
 				main.start_lesson(nxt, building), UI.GOOD)
 	if auto:

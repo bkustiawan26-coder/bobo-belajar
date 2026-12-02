@@ -5,6 +5,7 @@ const XP_LESSON := 30
 const XP_CORRECT := 2
 const XP_PASS := 20
 const XP_PERFECT := 10
+const XP_MINIGAME := 5
 
 const AREAS := ["plaza", "math", "science", "language", "social", "library", "hall"]
 
@@ -126,6 +127,11 @@ static func record(profile: Dictionary, action: String, data: Dictionary = {}) -
 			out += _progress(profile, "correct_5", 1)
 			if int(st["correct"]) >= 10:
 				out += _badge(profile, "sharp_mind")
+		"minigame":
+			profile["xp"] = int(profile["xp"]) + XP_MINIGAME
+			st["minigames"] = int(st.get("minigames", 0)) + 1
+		"story":
+			st["stories"] = int(st.get("stories", 0)) + 1
 		"ask":
 			st["asks"] = int(st["asks"]) + 1
 			out += _progress(profile, "ask_teacher", 1)

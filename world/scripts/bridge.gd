@@ -1,5 +1,8 @@
 extends Node
 
+signal voice_missing
+var voice_warned := false
+
 const CONTRACT := 1
 
 signal event_sent(ev: Dictionary)
@@ -74,11 +77,17 @@ func finish(reason: String = "exit") -> void:
 	else:
 		get_tree().quit()
 
+func has_voice() -> bool:
+	return not DisplayServer.tts_get_voices_for_language("id").is_empty()
+
 func speak(text: String, gender: String = "f") -> void:
 	if text.strip_edges() == "" or not Game.settings.get("voice", true):
 		return
 	var voices := DisplayServer.tts_get_voices_for_language("id")
 	if voices.is_empty():
+		if not voice_warned:
+			voice_warned = true
+			voice_missing.emit()
 		return
 	var pick: String = voices[0]
 	for v in DisplayServer.tts_get_voices():

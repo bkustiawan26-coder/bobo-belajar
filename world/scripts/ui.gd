@@ -33,6 +33,7 @@ static func button(text: String, bg: Color = PRIMARY, fg: Color = Color.WHITE, s
 	b.add_theme_color_override("font_hover_color", fg)
 	b.add_theme_color_override("font_pressed_color", fg)
 	b.add_theme_color_override("font_focus_color", fg)
+	b.add_theme_color_override("font_disabled_color", Color(0.35, 0.37, 0.45, 0.85))
 	if Game.font_bold:
 		b.add_theme_font_override("font", Game.font_bold)
 	b.add_theme_stylebox_override("normal", box(bg))
@@ -70,6 +71,8 @@ static func label(text: String, size: int = 26, color: Color = INK, bold: bool =
 	l.add_theme_color_override("font_color", color)
 	if bold and Game.font_bold:
 		l.add_theme_font_override("font", Game.font_bold)
+	elif Game.font:
+		l.add_theme_font_override("font", Game.font)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 

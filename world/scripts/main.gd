@@ -4,6 +4,10 @@ var campus: Campus
 var player: Player
 var hud: Hud
 var lesson_ui: LessonUI
+var tutorial: Tutorial
+var warmed := false
+var room: Room
+var arena: MiniGames
 var npcs: Dictionary = {}
 var guide: Npc
 var current_building := ""
@@ -31,6 +35,9 @@ func _ready() -> void:
 	add_child(player)
 	player.teleport(campus.spawn, 0.0)
 	_spawn_npcs()
+	for card in campus.interiors["mengaji"]["cards"]:
+		var c: Card3D = card
+		c.tapped.connect(func(): HijaiyahGames.tap_card(self, c))
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(self, player)
@@ -38,6 +45,12 @@ func _ready() -> void:
 	hud.root.add_child(lesson_ui)
 	hud.root.move_child(lesson_ui, hud.dialog.get_index())
 	lesson_ui.build(self, hud)
+	tutorial = Tutorial.new()
+	hud.root.add_child(tutorial)
+	hud.root.move_child(tutorial, hud.dialog.get_index())
+	tutorial.build(self, hud)
+	Bridge.voice_warned = bool(Game.settings.get("voice_warned", false))
+	Bridge.voice_missing.connect(_on_voice_missing)
 	Game.quality_changed.connect(_apply_quality)
 	_apply_quality(Game.quality)
 	Game.record("enter")
@@ -75,10 +88,52 @@ func _on_area(key: String) -> void:
 	if current_building == "":
 		hud.show_area(str(Game.building(key).get("title", "")))
 
+func _process(_delta: float) -> void:
+	var c := lesson_active() or (hud != null and (hud.overlay_open() or hud.menu.visible))
+	if c != Game.calm:
+		Game.calm = c
+
+func warm_up() -> void:
+	var cover := ColorRect.new()
+	cover.color = Color("#13234a")
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.root.add_child(cover)
+	var lbl := UI.label("Menyiapkan sekolah…", 30, Color.WHITE, true)
+	lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	cover.add_child(lbl)
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	add_child(cam)
+	cam.current = true
+	cam.global_position = Vector3(0, 60, 70)
+	cam.look_at(Vector3.ZERO)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for k in campus.interiors:
+		var node: Node3D = campus.interiors[k]["node"]
+		node.visible = true
+		cam.global_position = node.global_position + Vector3(0, 3.5, 9)
+		cam.look_at(node.global_position + Vector3(0, 1.2, -4))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		node.visible = false
+	player.camera.current = true
+	cam.queue_free()
+	var tw := create_tween()
+	tw.tween_property(cover, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(cover.queue_free)
+	warmed = true
+	Bridge.send("warmup", {"tex_cache_hits": Mats.tex_cache_hits})
+
 func _route_start() -> void:
 	if bool(Game.context.get("autotest", false)):
+		await warm_up()
 		_autotest()
 		return
+	await warm_up()
 	var st := Game.start_target()
 	var tid := int(st.get("topic_id", 0))
 	if tid > 0:
@@ -162,7 +217,20 @@ func guide_intro() -> void:
 		missions.append(("✅ " if d.get("done", []).has(m["key"]) else "• ") + str(m["title"]))
 	hud.show_dialog("BOBO", "Hai %s, selamat datang di Sekolah BOBO Belajar! Jalan dengan joystick kiri, geser layar kanan untuk melihat sekeliling. Masuk ke gedung dan bicara dengan guru untuk belajar.\n\nMisi hari ini:\n%s" % [Game.nickname(), "\n".join(missions)], ["Ayo mulai!", "Buka peta"], func(i):
 		if i == 1:
-			open_panel("map"))
+			open_panel("map")
+		elif not Game.settings.get("tutorial_done", false) and not Game.context.get("autotest", false):
+			start_tutorial(false))
+
+func start_tutorial(_force: bool) -> void:
+	if lesson_active():
+		return
+	hud.close_modal()
+	hud.hide_dialog()
+	tutorial.start()
+
+func _on_voice_missing() -> void:
+	Game.set_setting("voice_warned", true)
+	hud.toast("Suara guru belum terpasang di HP ini. Pasang lewat Setelan HP → Bahasa → Text-to-speech → Indonesia. Teks tetap tampil di layar.", Color(0.4, 0.45, 0.65))
 
 func enter_building(key: String) -> void:
 	if not campus.interiors.has(key):
@@ -184,6 +252,8 @@ func enter_building(key: String) -> void:
 func exit_building(key: String) -> void:
 	if lesson_active():
 		return
+	if arena and arena.active:
+		arena.finish(true)
 	current_building = ""
 	campus.show_outdoor(true)
 	player.set_zoom(4.2)
@@ -198,6 +268,17 @@ func talk_to(npc: Npc) -> void:
 		return
 	var b := Game.building(npc.key)
 	var teacher: Dictionary = b.get("teacher", {})
+	if npc.key == "mengaji":
+		HijaiyahGames.menu(self, npc)
+		return
+	if npc.key == "library" and not Game.subjects_in("library").is_empty():
+		hud.show_dialog(npc.display_name, str(teacher.get("greeting", "")) + "\n\nMau belajar atau membaca cerita?", ["Belajar pelajaran", "Pojok cerita", "Nanti saja"], func(i):
+			if i == 0:
+				_library_lessons(npc)
+			elif i == 1:
+				Stories.panel(self))
+		Bridge.speak(str(teacher.get("greeting", "")), npc.gender)
+		return
 	if npc.key == "hall":
 		hud.show_dialog(npc.display_name, str(teacher.get("greeting", "")), ["Lihat paspor belajar", "Lihat lencana", "Nanti saja"], func(i):
 			if i == 0:
@@ -206,11 +287,24 @@ func talk_to(npc: Npc) -> void:
 				open_panel("badges"))
 		Bridge.speak(str(teacher.get("greeting", "")), npc.gender)
 		return
+	_lessons_dialog(npc, true)
+
+func _library_lessons(npc: Npc) -> void:
+	_lessons_dialog(npc, false)
+
+func _lessons_dialog(npc: Npc, greet: bool) -> void:
+	var teacher: Dictionary = Game.building(npc.key).get("teacher", {})
 	var subjects := Game.subjects_in(npc.key)
 	if subjects.is_empty():
-		hud.show_dialog(npc.display_name, "Untuk kelasmu belum ada pelajaran di gedung ini. Coba gedung lain, ya.", ["Baik"])
+		var opts := ["Baik"]
+		if npc.key == "library":
+			opts = ["Baca cerita", "Baik"]
+		hud.show_dialog(npc.display_name, "Untuk kelasmu belum ada pelajaran di gedung ini. Coba gedung lain, ya.", opts, func(i):
+			if npc.key == "library" and i == 0:
+				Stories.panel(self))
 		return
-	Bridge.speak(str(teacher.get("greeting", "")), npc.gender)
+	if greet:
+		Bridge.speak(str(teacher.get("greeting", "")), npc.gender)
 	if subjects.size() == 1:
 		choose_topic(npc, subjects[0])
 		return
@@ -297,6 +391,142 @@ func open_panel(key: String) -> void:
 			_panel_avatar()
 		"settings":
 			_panel_settings()
+		"benchmark":
+			_panel_benchmark()
+		"room":
+			go_room()
+		"games":
+			_panel_games()
+		"stories":
+			_panel_stories()
+
+func _extra_room(key: String, node: Node3D, spawn: Vector3, door_z: float) -> void:
+	var exit := Door.new()
+	exit.key = key
+	exit.mode = "exit"
+	exit.prompt = "Keluar ke halaman sekolah"
+	exit.position = node.position + Vector3(0, 1.2, door_z)
+	campus.add_child(exit)
+	campus.interiors[key] = {"node": node, "spawn": spawn, "board": null, "stage": node, "teacher_pos": spawn}
+	node.visible = false
+
+func go_room() -> void:
+	if room == null:
+		room = Room.new()
+		campus.indoor.add_child(room)
+		room.build(Campus.INTERIOR_ORIGIN + Vector3(8 * 60.0, 0, 0))
+		room.hias.tapped.connect(func(): Room.panel(self))
+		_extra_room("room", room, room.spawn, Room.D / 2.0 - 0.6)
+	else:
+		room.refresh()
+	if current_building != "" and current_building != "room":
+		exit_building(current_building)
+	enter_building("room")
+	hud.show_area("Pojok %s" % Game.nickname())
+	hud.toast("Ketuk kotak 🎨 Hias Pojok untuk menghias kamarmu.", Color("#db2777"))
+
+func go_arena(game_key: String) -> void:
+	if arena == null:
+		arena = MiniGames.new()
+		campus.indoor.add_child(arena)
+		arena.build(self, Campus.INTERIOR_ORIGIN + Vector3(9 * 60.0, 0, 0))
+		arena.ended.connect(_on_minigame_end)
+		_extra_room("arena", arena, arena.spawn, MiniGames.SIZE.y / 2.0 - 0.6)
+	if current_building != "" and current_building != "arena":
+		exit_building(current_building)
+	enter_building("arena")
+	hud.show_area("Lapangan Mini-game")
+	arena.start(game_key)
+
+func _on_minigame_end(res: Dictionary) -> void:
+	if res.get("stopped", false):
+		return
+	var title := ""
+	for g in MiniGames.GAMES:
+		if g["key"] == res["game"]:
+			title = g["title"]
+	var stars := "⭐".repeat(clampi(int(round(3.0 * float(res["score"]) / maxf(1.0, float(res["total"])))), 1, 3))
+	var box := hud.open_modal("🎮 %s selesai" % title)
+	box.add_child(UI.label("%s\nSkor %d dari %d · %d detik" % [stars, int(res["score"]), int(res["total"]), int(res["seconds"])], 32, UI.PRIMARY, true))
+	box.add_child(UI.label("+%d XP. Mini-game untuk bersenang-senang; nilai pelajaran tetap dari asesmen." % Quests.XP_MINIGAME, 21, Color(0.35, 0.37, 0.45)))
+	var again := UI.button("Main lagi", UI.PRIMARY, Color.WHITE, 22, 58)
+	again.pressed.connect(func():
+		hud.close_modal()
+		arena.start(str(res["game"])))
+	box.add_child(again)
+	var other := UI.button("Pilih mini-game lain", Color(0.4, 0.45, 0.65), Color.WHITE, 22, 58)
+	other.pressed.connect(_panel_games)
+	box.add_child(other)
+	var out := UI.button("Kembali ke halaman sekolah", Color(0.55, 0.57, 0.65), Color.WHITE, 22, 58)
+	out.pressed.connect(func():
+		hud.close_modal()
+		exit_building("arena"))
+	box.add_child(out)
+
+func _panel_games() -> void:
+	var box := hud.open_modal("🎮 Mini-game")
+	box.add_child(UI.label("Permainan singkat 2–3 menit. Jalan ke kotak atau huruf yang benar dengan joystick.", 21, Color(0.35, 0.37, 0.45)))
+	for g in MiniGames.GAMES:
+		var gk: String = g["key"]
+		var b := UI.button("%s  %s" % [g["icon"], g["title"]], Color(0.93, 0.95, 1.0), UI.INK, 24, 66)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(func():
+			hud.close_modal()
+			go_arena(gk))
+		box.add_child(b)
+		box.add_child(UI.label(g["desc"], 19, Color(0.45, 0.47, 0.55)))
+
+func _panel_stories() -> void:
+	Stories.panel(self)
+
+func _bench_table(box: VBoxContainer, results: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	for h in ["Profil", "Halaman (rata/min)", "Kelas (rata/min)"]:
+		grid.add_child(UI.label(h, 20, UI.PRIMARY, true))
+	for r in results:
+		grid.add_child(UI.label(str(r["title"]), 21, UI.INK, true))
+		grid.add_child(UI.label("%d / %d FPS" % [int(r["outdoor_avg"]), int(r["outdoor_min"])], 21))
+		grid.add_child(UI.label("%d / %d FPS" % [int(r["room_avg"]), int(r["room_min"])], 21))
+
+func _panel_benchmark() -> void:
+	var box := hud.open_modal("⏱ Uji performa")
+	box.add_child(UI.label("BOBO akan berjalan sendiri di halaman dan kelas dengan 3 profil grafis (±40 detik), lalu menyarankan profil terbaik untuk HP ini. Jangan sentuh layar selama uji.", 21, Color(0.35, 0.37, 0.45)))
+	var last: Array = Game.settings.get("bench_last", [])
+	if not last.is_empty():
+		box.add_child(UI.label("Hasil terakhir", 22, UI.PRIMARY, true))
+		_bench_table(box, last)
+	var go := UI.button("▶ Mulai uji performa", UI.PRIMARY, Color.WHITE, 22, 60)
+	go.pressed.connect(func():
+		hud.close_modal()
+		_run_benchmark())
+	box.add_child(go)
+
+func _run_benchmark() -> void:
+	var results: Array = await Benchmark.run(self)
+	Game.set_setting("bench_last", results)
+	var rec := Benchmark.recommend(results)
+	var title := ""
+	for r in results:
+		if r["profile"] == rec:
+			title = r["title"]
+	var box := hud.open_modal("⏱ Hasil uji performa")
+	_bench_table(box, results)
+	box.add_child(UI.label("Saran untuk HP ini: profil %s." % title, 23, UI.GOOD, true))
+	var use := UI.button("Pakai profil %s" % title, UI.GOOD, Color.WHITE, 22, 58)
+	use.pressed.connect(func():
+		Game.set_setting("quality", rec)
+		hud.close_modal()
+		hud.toast("Profil grafis: %s" % title))
+	box.add_child(use)
+	var auto := UI.button("Tetap Otomatis", Color(0.55, 0.57, 0.65), Color.WHITE, 20, 54)
+	auto.pressed.connect(func():
+		Game.set_setting("quality", "auto")
+		hud.close_modal())
+	box.add_child(auto)
 
 func _panel_missions() -> void:
 	var box := hud.open_modal("🎯 Misi belajar")

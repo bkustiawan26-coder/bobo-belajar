@@ -21,6 +21,9 @@ func wait(n: int) -> void:
 func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
+	await wait(10)
+	while not main.warmed:
+		await wait(1)
 	await wait(30)
 	await snap("01_sambutan")
 	main.hud.hide_dialog()

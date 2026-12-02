@@ -50,6 +50,7 @@ func build() -> void:
 	for key in LAYOUT:
 		_building(key, deg_to_rad(LAYOUT[key]), i)
 		i += 1
+	Mengaji.build(self, i)
 	_trees()
 	_boundary()
 	_sky_life()
@@ -173,6 +174,8 @@ func _plaza() -> void:
 		Env.planter(outdoor, Vector3(cos(a), 0, sin(a)) * 8.6, 1.5, rng)
 	var shade := []
 	for i in 6:
+		if i == 2:
+			continue
 		var a := TAU * i / 6.0
 		shade.append(Vector3(cos(a), 0, sin(a)) * 19.5)
 	var shade_node := Node3D.new()
@@ -187,10 +190,10 @@ func _plaza() -> void:
 	P.bbox(board, Vector3(0.12, 2.2, 0.12), Vector3(1.1, 1.1, 0), Mats.wood(), 0.03, true)
 	P.bbox(board, Vector3(2.5, 1.5, 0.1), Vector3(0, 1.55, 0), P.mat(Color("#1e3a8a")), 0.04)
 	P.label(board, "PETA SEKOLAH", Vector3(0, 2.1, 0.07), 40, Color("#fde68a"), Color("#1e3a8a"))
-	var y := 1.85
-	for key in LAYOUT:
-		P.label(board, "• %s" % Game.building(key)["title"], Vector3(0, y, 0.07), 26, Color.WHITE, Color("#1e3a8a"))
-		y -= 0.17
+	var y := 1.88
+	for key in LAYOUT.keys() + ["mengaji"]:
+		P.label(board, "• %s" % Game.building(key)["title"], Vector3(0, y, 0.07), 24, Color.WHITE, Color("#1e3a8a"))
+		y -= 0.15
 	var plaza_area := P.area(self, Vector3(30, 4, 30), Vector3(0, 2, 0))
 	plaza_area.body_entered.connect(func(b): if b is Player: entered_area.emit("plaza"))
 
@@ -510,6 +513,13 @@ func _blocked(p: Vector3, building_r: float, roads_only: bool = false) -> bool:
 	if p.length() < 21.0 and not roads_only:
 		return true
 	if absf(p.x) < 5.0 and p.z > 10.0 and p.z < 24.0:
+		return true
+	var ma := deg_to_rad(Mengaji.ANGLE)
+	var mdir := Vector3(cos(ma), 0, sin(ma))
+	if p.distance_to(mdir * Mengaji.RADIUS) < building_r + 1.0:
+		return true
+	var malong := p.dot(mdir)
+	if malong > 12.0 and malong < Mengaji.RADIUS and (p - mdir * malong).length() < 5.0:
 		return true
 	for key in LAYOUT:
 		var a := deg_to_rad(LAYOUT[key])

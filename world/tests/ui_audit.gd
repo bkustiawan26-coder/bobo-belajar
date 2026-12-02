@@ -4,6 +4,9 @@ func _ready() -> void:
 	out_dir = "res://shots/ui"
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
+	await wait(10)
+	while not main.warmed:
+		await wait(1)
 	await wait(30)
 	await snap("a01_sambutan")
 	main.hud.hide_dialog()
