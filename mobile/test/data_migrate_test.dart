@@ -64,7 +64,7 @@ void main() {
         return true;
       }
       if (reply is PlatformException) {
-        throw reply as PlatformException;
+        throw reply;
       }
       return reply;
     });
