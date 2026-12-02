@@ -1,5 +1,20 @@
 # Laporan performa
 
+## 1.1.0
+| Berkas | 1.0.1 | 1.1.0 |
+|---|---|---|
+| `libgodot_android.so` arm64 | 69,1 MB | 48,2 MB (template ramping) |
+| `libgodot_android.so` armv7 | — | 55,5 MB |
+| APK arm64-v8a | 58,3 MB | 51,7 MB (sudah termasuk fitur baru dan audio hijaiyah) |
+| APK armeabi-v7a | 60,7 MB | 54,3 MB |
+| AAB | 230,9 MB | 182,1 MB |
+
+Emulator CI (lib ramping): buka aplikasi 6.035 ms, buka Dunia 3D 2.353 ms (TotalTime `am start -W`). FPS emulator tetap tidak representatif (GPU software).
+
+Optimasi runtime baru: batas 30 FPS saat pelajaran/jendela terbuka dan di profil Hemat; pemanasan shader saat "Menyiapkan sekolah…"; cache tekstur prosedural di `user://texcache`; Uji performa di Menu untuk mengukur FPS di HP sendiri.
+
+## 1.0.0
+
 Hanya angka yang benar-benar diukur. FPS di HP fisik **belum diukur**.
 
 ## Ukuran (rilis 1.0.0)

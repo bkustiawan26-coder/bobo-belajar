@@ -2,8 +2,8 @@
 
 | Area | Status | Bukti |
 |---|---|---|
-| Logika belajar + UI (Godot) | ✅ 76/76 | `world/tests/test_runner.gd` |
-| Aplikasi Flutter | ✅ 65 lulus, analyze bersih | CI android |
+| Logika belajar + UI + fitur 1.1 (Godot) | ✅ 107/107 | `world/tests/test_runner.gd` |
+| Aplikasi Flutter | ✅ 71 lulus, analyze bersih | CI android |
 | Backend | ✅ 46 lulus | CI backend |
 | Alur dunia di Android (emulator) | ✅ | release `emulator-3d-results`, `metrics.txt` |
 | Tanda tangan rilis | ✅ upload key yang sama dengan 1.10.x | TEST_REPORT |
@@ -12,3 +12,5 @@
 | Play Console | ⏳ belum | tindakan eksternal |
 
 Detail: TEST_REPORT.md.
+| Pindah data 1.10.3 → 3D | 🟡 uji unit lulus, belum di HP fisik | data_migrate_test, data_export_test |
+| Godot lib ramping | ✅ emulator autotest lulus | CI run 46801928930 |

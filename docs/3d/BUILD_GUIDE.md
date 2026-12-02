@@ -9,6 +9,11 @@ Branch: `3d/main`. Build resmi berjalan di GitHub Actions (`.github/workflows/ci
    Hasil diunggah ke release `android-3d-latest` (APK bertanda tangan debug, AAB belum ditandatangani).
 3. `emulator`: API 31 x86_64, menjalankan `tool/emulator_world_test.sh` (autotest dunia 3D). Hasil di release `emulator-3d-results`.
 
+## Template Godot ramping
+Workflow `.github/workflows/godot-slim.yml` membangun `libgodot_android.so` (arm64, armv7, x86_64) dengan profil `tools/godot-slim/profile.txt` (tanpa Vulkan, OpenXR, WebRTC, navigasi, GLTF, CSG, dll.) plus Swappy, lalu merakit `godot-lib` AAR ke release `godot-lib-slim` dengan nama berisi hash profil. Job Android otomatis memakai AAR itu bila hash cocok; bila tidak ada, kembali ke `org.godotengine:godot` dari Maven. Jalankan manual: Actions → Godot slim template → Run workflow (isi `so_run_id` untuk memakai `.so` dari run sebelumnya).
+
+Catatan: jangan menambah `deprecated=no` — skrip dunia masih memakai API lama dan gagal diparse.
+
 ## Lokal
 ```
 cd world
