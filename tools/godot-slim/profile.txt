@@ -3,7 +3,6 @@ optimize=size
 lto=full
 vulkan=no
 openxr=no
-deprecated=no
 minizip=no
 module_openxr_enabled=no
 module_webrtc_enabled=no

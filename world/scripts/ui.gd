@@ -123,7 +123,7 @@ static func style_slider(s: HSlider) -> void:
 	s.add_theme_stylebox_override("slider", track)
 	s.add_theme_stylebox_override("grabber_area", fill)
 	s.add_theme_stylebox_override("grabber_area_highlight", fill)
-	var img := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(40, 40, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for y in 40:
 		for x in 40:
