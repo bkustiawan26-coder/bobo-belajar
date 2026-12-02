@@ -42,7 +42,15 @@ static func button(text: String, bg: Color = PRIMARY, fg: Color = Color.WHITE, s
 	b.add_theme_stylebox_override("disabled", box(bg.lerp(Color(0.8, 0.8, 0.8), 0.6)))
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.x = text_width(text, size, 320.0)
 	return b
+
+static func text_width(text: String, size: int, cap: float) -> float:
+	var f: Font = Game.font_bold if Game.font_bold else ThemeDB.fallback_font
+	var longest := 0.0
+	for line in text.split("\n"):
+		longest = maxf(longest, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return minf(longest + 40.0, cap)
 
 static func round_button(text: String, bg: Color, diameter: int = 110, size: int = 40) -> Button:
 	var b := button(text, bg, Color.WHITE, size, diameter)
@@ -99,3 +107,39 @@ static func clear(n: Node) -> void:
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
+
+static func style_slider(s: HSlider) -> void:
+	var track := box(Color(0.82, 0.86, 0.94), 8, Color(0, 0, 0, 0), 0, 0)
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	track.shadow_size = 0
+	var fill := box(PRIMARY, 8, Color(0, 0, 0, 0), 0, 0)
+	fill.content_margin_top = 6
+	fill.content_margin_bottom = 6
+	fill.shadow_size = 0
+	s.add_theme_stylebox_override("slider", track)
+	s.add_theme_stylebox_override("grabber_area", fill)
+	s.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var img := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in 40:
+		for x in 40:
+			var d := Vector2(x - 19.5, y - 19.5).length()
+			if d <= 19.0:
+				img.set_pixel(x, y, PRIMARY if d > 14.0 else Color.WHITE)
+	var tex := ImageTexture.create_from_image(img)
+	s.add_theme_icon_override("grabber", tex)
+	s.add_theme_icon_override("grabber_highlight", tex)
+
+static func style_line_edit(e: LineEdit, size: int = 23) -> void:
+	e.add_theme_font_size_override("font_size", size)
+	e.add_theme_color_override("font_color", INK)
+	e.add_theme_color_override("font_placeholder_color", Color(0.5, 0.52, 0.6))
+	e.add_theme_color_override("caret_color", PRIMARY)
+	var n := box(Color.WHITE, 16, Color(0.75, 0.8, 0.9), 2, 16)
+	n.shadow_size = 0
+	var f := box(Color.WHITE, 16, PRIMARY, 3, 16)
+	f.shadow_size = 0
+	e.add_theme_stylebox_override("normal", n)
+	e.add_theme_stylebox_override("focus", f)
+	e.add_theme_stylebox_override("read_only", n)

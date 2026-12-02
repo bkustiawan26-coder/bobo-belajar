@@ -1,3 +1,7 @@
+# BOBO Belajar 3D 1.0.1
+
+Perbaikan UI dari uji di HP: jendela tidak lagi bertumpuk dengan panel pelajaran, semua jendela bisa ditutup (×, ketuk luar, tombol Kembali), tombol tidak menyempit, jendela Tanya guru ditata ulang, kamera pelajaran pas di tablet. Detail: BOBO_CHANGELOG.md.
+
 # BOBO Belajar 3D 1.0.0
 
 Aplikasi terpisah dari BOBO Belajar 1.10.x (app id `id.bobo.bobo_belajar3d`). Keduanya bisa terpasang bersamaan di satu HP.

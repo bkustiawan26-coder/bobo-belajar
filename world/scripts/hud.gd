@@ -1,6 +1,8 @@
 class_name Hud
 extends CanvasLayer
 
+signal modal_closed
+
 const NAVY := Color(0.06, 0.11, 0.24, 0.78)
 const NAVY_SOLID := Color("#13234a")
 const GOLD := Color("#fbbf24")
@@ -335,6 +337,8 @@ func _modal() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.06, 0.14, 0.6)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(_on_dim_input)
 	modal.add_child(dim)
 	var card := UI.panel(Color(1, 1, 1, 0.98), 28, 0)
 	card.anchor_left = 0.08
@@ -372,16 +376,49 @@ func _modal() -> void:
 	modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(modal_body)
 
+func _on_dim_input(event: InputEvent) -> void:
+	var tap := false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		tap = true
+	elif event is InputEventScreenTouch and not event.pressed:
+		tap = true
+	if tap:
+		close_modal()
+
 func open_modal(title: String) -> VBoxContainer:
 	modal_title.text = title
 	UI.clear(modal_body)
 	modal.visible = true
 	player.frozen = true
+	_set_controls(false)
+	_overlay_changed()
 	return modal_body
 
 func close_modal() -> void:
+	if not modal.visible:
+		return
 	modal.visible = false
+	Bridge.stop_speaking()
 	player.frozen = dialog.visible or main.lesson_active()
+	_set_controls(not dialog.visible and not main.lesson_active())
+	_overlay_changed()
+	modal_closed.emit()
+
+func overlay_open() -> bool:
+	return modal.visible or dialog.visible
+
+func _overlay_changed() -> void:
+	if main and main.lesson_ui:
+		main.lesson_ui.set_covered(overlay_open())
+
+func back() -> bool:
+	if modal.visible:
+		close_modal()
+		return true
+	if dialog.visible:
+		hide_dialog()
+		return true
+	return false
 
 func show_dialog(speaker: String, text: String, choices: Array = ["Lanjut"], cb: Callable = Callable()) -> void:
 	dialog_name.text = speaker
@@ -390,7 +427,7 @@ func show_dialog(speaker: String, text: String, choices: Array = ["Lanjut"], cb:
 	UI.clear(dialog_choices)
 	for i in choices.size():
 		var b := UI.button(str(choices[i]), UI.PRIMARY if i == 0 else Color(0.36, 0.42, 0.58), Color.WHITE, 21, 56)
-		b.custom_minimum_size.x = 190
+		b.custom_minimum_size.x = maxf(190.0, b.custom_minimum_size.x)
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		var idx := i
 		b.pressed.connect(func(): _choose(idx))
@@ -398,6 +435,7 @@ func show_dialog(speaker: String, text: String, choices: Array = ["Lanjut"], cb:
 	dialog.visible = true
 	player.frozen = true
 	_set_controls(false)
+	_overlay_changed()
 
 func _choose(i: int) -> void:
 	var cb := dialog_cb
@@ -409,7 +447,8 @@ func hide_dialog() -> void:
 	dialog.visible = false
 	Bridge.stop_speaking()
 	player.frozen = modal.visible or main.lesson_active()
-	_set_controls(not main.lesson_active())
+	_set_controls(not main.lesson_active() and not modal.visible)
+	_overlay_changed()
 
 func _set_controls(on: bool) -> void:
 	for c in [btn_jump, btn_interact, btn_camera, btn_run]:

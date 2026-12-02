@@ -71,6 +71,19 @@ func build(m: Node, h: Hud) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 
+func _fit_lesson_cam() -> void:
+	var vs := get_viewport_rect().size
+	var aspect := vs.x / maxf(1.0, vs.y)
+	if aspect < 16.0 / 9.0:
+		lesson_cam.keep_aspect = Camera3D.KEEP_WIDTH
+		lesson_cam.fov = 93.8
+	else:
+		lesson_cam.keep_aspect = Camera3D.KEEP_HEIGHT
+		lesson_cam.fov = 62.0
+
+func set_covered(c: bool) -> void:
+	panel.visible = not c
+
 func blocks(pos: Vector2) -> bool:
 	return visible and panel.visible and panel.get_global_rect().has_point(pos)
 
@@ -88,6 +101,7 @@ func start(t: Dictionary, r: Dictionary, npc: Npc, b: String) -> void:
 	_board(str(t.get("subject", "")))
 	active = true
 	visible = true
+	panel.visible = not hud.overlay_open()
 	result = {}
 	hud.set_controls(false)
 	main.player.frozen = true
@@ -101,6 +115,7 @@ func start(t: Dictionary, r: Dictionary, npc: Npc, b: String) -> void:
 		lesson_cam.fov = 62.0
 		main.add_child(lesson_cam)
 	var rp: Vector3 = room["node"].position
+	_fit_lesson_cam()
 	lesson_cam.global_position = rp + Vector3(3.4, 2.6, 4.2)
 	lesson_cam.look_at(rp + Vector3(3.4, 1.7, -4.0))
 	lesson_cam.current = true
@@ -424,7 +439,7 @@ func _show_question(q: Dictionary, stage: String, title: String) -> void:
 		input_field = LineEdit.new()
 		input_field.placeholder_text = "Ketik jawabanmu"
 		input_field.custom_minimum_size = Vector2(0, 68)
-		input_field.add_theme_font_size_override("font_size", 28)
+		UI.style_line_edit(input_field, 28)
 		input_field.virtual_keyboard_enabled = true
 		body.add_child(input_field)
 		input_field.text_submitted.connect(func(t): _answer(stage, {"text": t}))
@@ -569,13 +584,36 @@ func close() -> void:
 	closed.emit(result)
 
 func _open_ask() -> void:
-	var box := hud.open_modal("Tanya %s" % teacher.display_name)
-	box.add_child(UI.label("Pertanyaan dijawab dari materi pelajaran %s." % topic.get("title", ""), 22, Color(0.4, 0.4, 0.5)))
-	var answer := UI.label("", 26, UI.INK)
+	var box := hud.open_modal("🙋 Tanya %s" % teacher.display_name)
+	box.add_child(UI.label("Tanya apa saja tentang %s. Jawaban diambil dari materi pelajaran." % topic.get("title", ""), 21, Color(0.4, 0.4, 0.5)))
+	var row := UI.hbox(10)
+	box.add_child(row)
+	var field := LineEdit.new()
+	field.placeholder_text = "Ketik pertanyaanmu…"
+	field.custom_minimum_size = Vector2(0, 62)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.style_line_edit(field)
+	field.virtual_keyboard_enabled = true
+	row.add_child(field)
+	var send := UI.button("Tanyakan", UI.PRIMARY, Color.WHITE, 22, 62)
+	row.add_child(send)
 	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 8)
+	chips.add_theme_constant_override("h_separation", 10)
+	chips.add_theme_constant_override("v_separation", 10)
 	box.add_child(chips)
+	var bubble := UI.panel(Color(0.93, 0.96, 1.0), 20, 18)
+	bubble.visible = false
+	box.add_child(bubble)
+	var bv := UI.vbox(6)
+	bubble.add_child(bv)
+	bv.add_child(UI.label(teacher.display_name, 19, UI.PRIMARY, true))
+	var answer := UI.label("", 24, UI.INK)
+	bv.add_child(answer)
+	var show_answer := func(t: String):
+		answer.text = t
+		bubble.visible = true
+		_teacher_say(t)
+		Game.record("ask")
 	for c in ["Jelaskan lagi", "Beri contoh lain", "Apa poin pentingnya?"]:
 		var b := UI.button(c, Color(0.4, 0.45, 0.65), Color.WHITE, 20, 54)
 		var label: String = c
@@ -588,26 +626,17 @@ func _open_ask() -> void:
 				examples_seen += 1
 			else:
 				t = "Poin penting: " + "; ".join(teach.explore_points())
-			answer.text = t
-			_teacher_say(t)
-			Game.record("ask"))
+			show_answer.call(t))
 		chips.add_child(b)
-	var field := LineEdit.new()
-	field.placeholder_text = "Ketik pertanyaanmu tentang pelajaran ini"
-	field.custom_minimum_size = Vector2(0, 64)
-	field.add_theme_font_size_override("font_size", 24)
-	field.virtual_keyboard_enabled = true
-	box.add_child(field)
-	var send := UI.button("Tanyakan", UI.PRIMARY, Color.WHITE, 22, 58)
-	box.add_child(send)
-	box.add_child(answer)
+	var back := UI.button("Kembali ke pelajaran", Color(0.55, 0.57, 0.65), Color.WHITE, 20, 54)
+	back.pressed.connect(hud.close_modal)
+	box.add_child(back)
 	var ask := func(text: String):
 		if text.strip_edges() == "":
 			return
 		var r := tutor.answer(text)
-		answer.text = str(r["text"])
-		_teacher_say(str(r["text"]))
-		Game.record("ask")
+		show_answer.call(str(r["text"]))
+		field.release_focus()
 		Bridge.send("ask", {"topic_id": int(topic.get("id", 0)), "grounded": r["grounded"]})
 	send.pressed.connect(func(): ask.call(field.text))
 	field.text_submitted.connect(func(t): ask.call(t))

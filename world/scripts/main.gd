@@ -36,6 +36,7 @@ func _ready() -> void:
 	hud.build(self, player)
 	lesson_ui = LessonUI.new()
 	hud.root.add_child(lesson_ui)
+	hud.root.move_child(lesson_ui, hud.dialog.get_index())
 	lesson_ui.build(self, hud)
 	Game.quality_changed.connect(_apply_quality)
 	_apply_quality(Game.quality)
@@ -327,7 +328,7 @@ func _panel_missions() -> void:
 func _panel_map() -> void:
 	var box := hud.open_modal("🗺 Peta Sekolah")
 	var map := CampusMap.new()
-	map.custom_minimum_size = Vector2(0, 520)
+	map.custom_minimum_size = Vector2(0, 430)
 	map.setup(campus, player)
 	box.add_child(map)
 	box.add_child(UI.label("Ketuk gedung di peta untuk langsung pergi ke pintunya.", 22, Color(0.4, 0.4, 0.5)))
@@ -455,7 +456,7 @@ func _option_row(box: VBoxContainer, title: String, options: Array, selected: in
 	var buttons := []
 	for i in options.size():
 		var b := UI.button(str(options[i]), UI.PRIMARY if i == selected else Color(0.9, 0.92, 0.97), Color.WHITE if i == selected else UI.INK, 20, 52)
-		b.custom_minimum_size.x = 130
+		b.custom_minimum_size.x = maxf(130.0, b.custom_minimum_size.x)
 		buttons.append(b)
 		flow.add_child(b)
 		var idx := i
@@ -464,7 +465,8 @@ func _option_row(box: VBoxContainer, title: String, options: Array, selected: in
 				var on: bool = k == idx
 				var bb: Button = buttons[k]
 				bb.add_theme_stylebox_override("normal", UI.box(UI.PRIMARY if on else Color(0.9, 0.92, 0.97)))
-				bb.add_theme_color_override("font_color", Color.WHITE if on else UI.INK)
+				for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+					bb.add_theme_color_override(st, Color.WHITE if on else UI.INK)
 			cb.call(idx))
 
 func _panel_settings() -> void:
@@ -481,6 +483,7 @@ func _panel_settings() -> void:
 	sens.step = 0.1
 	sens.value = float(Game.settings.get("sensitivity", 1.0))
 	sens.custom_minimum_size = Vector2(0, 48)
+	UI.style_slider(sens)
 	sens.value_changed.connect(func(v): Game.set_setting("sensitivity", v))
 	box.add_child(sens)
 	box.add_child(UI.label("Jarak kamera (zoom)", 22, UI.PRIMARY, true))
@@ -490,6 +493,7 @@ func _panel_settings() -> void:
 	zoom.step = 0.2
 	zoom.value = player.zoom
 	zoom.custom_minimum_size = Vector2(0, 48)
+	UI.style_slider(zoom)
 	zoom.value_changed.connect(func(v): player.set_zoom(v))
 	box.add_child(zoom)
 	_option_row(box, "Arah geser vertikal", ["Normal", "Dibalik"], 1 if Game.settings.get("invert_y", false) else 0, func(i): Game.set_setting("invert_y", i == 1))
@@ -506,13 +510,18 @@ func ask_exit() -> void:
 			Game.flush_profile()
 			Bridge.finish("exit"))
 
+func go_back() -> void:
+	if hud and hud.back():
+		return
+	ask_exit()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		go_back()
+		get_viewport().set_input_as_handled()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if hud and hud.modal.visible:
-			hud.close_modal()
-		elif hud and hud.dialog.visible:
-			hud.hide_dialog()
-		else:
-			ask_exit()
+		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Game.flush_profile()

@@ -1,5 +1,15 @@
 # Changelog — BOBO Belajar 3D
 
+## 1.0.1 — 2 Desember 2026
+- Perbaikan tumpukan UI: panel pelajaran tidak lagi menimpa jendela "Tanya guru", dialog Jeda, atau panel lain. Panel pelajaran disembunyikan sementara saat jendela lain terbuka.
+- Jendela selalu bisa ditutup: tombol ×, ketuk area gelap di luar jendela, tombol Kembali Android, Esc di desktop.
+- Tombol tidak lagi menyempit jadi batang (Tanya guru, Jeda, pilihan Tanya guru, tombol Pengaturan).
+- Jendela Tanya guru ditata ulang: kolom tanya di atas (tidak tertutup keyboard), jawaban guru dalam balon, tombol "Kembali ke pelajaran".
+- Kolom isian bergaya terang; slider Pengaturan lebih besar untuk jari anak.
+- Kamera pelajaran menyesuaikan layar 4:3 (tablet) agar semua bola cahaya terlihat.
+- Peta sekolah tidak terpotong di layar pendek.
+- 7 uji UI baru (total 76 uji Godot).
+
 ## 1.0.0 — 1 Desember 2026
 - Aplikasi baru terpisah dari BOBO Belajar 1.10.2: `id.bobo.bobo_belajar3d`, nama "BOBO Belajar 3D".
 - Dunia Belajar 3D (Godot 4.4.1): sekolah dengan alun-alun dan 6 gedung, guru NPC, avatar, kamera orang pertama/ketiga, kontrol sentuh.

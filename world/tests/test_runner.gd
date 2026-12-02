@@ -168,6 +168,37 @@ func _scene_tests() -> void:
 		if not frac.is_empty():
 			break
 	check(not frac.is_empty(), "konten kelas 4 punya topik pecahan")
+	var hud: Hud = main.hud
+	var lu: LessonUI = main.lesson_ui
+	check(lu.get_index() < hud.dialog.get_index() and hud.dialog.get_index() < hud.modal.get_index(), "urutan lapisan: pelajaran < dialog < modal")
+	main.start_lesson(frac, "math")
+	await frames(3)
+	lu._open_ask()
+	await frames(3)
+	check(hud.modal.visible and not lu.panel.visible, "panel pelajaran tersembunyi saat Tanya guru terbuka")
+	var narrow := 0
+	for b in hud.modal_body.find_children("*", "Button", true, false):
+		if (b as Button).text != "" and (b as Button).size.x < 80:
+			narrow += 1
+	check(narrow == 0, "tombol di modal tidak menyempit jadi batang")
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = false
+	hud._on_dim_input(tap)
+	await frames(2)
+	check(not hud.modal.visible and lu.panel.visible, "ketuk area gelap menutup modal dan panel kembali")
+	lu._open_ask()
+	main.go_back()
+	await frames(2)
+	check(not hud.modal.visible, "tombol Kembali menutup modal")
+	lu._pause_menu()
+	await frames(2)
+	check(hud.dialog.visible and not lu.panel.visible, "dialog jeda tidak bertumpuk dengan panel")
+	main.go_back()
+	await frames(2)
+	check(not hud.dialog.visible and lu.panel.visible and main.lesson_active(), "tombol Kembali menutup dialog jeda, pelajaran lanjut")
+	lu.close()
+	await frames(2)
 	var n_events := Bridge.events.size()
 	main.lesson_ui.auto = true
 	main.start_lesson(frac, "math")
