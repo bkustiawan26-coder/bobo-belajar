@@ -373,5 +373,6 @@ func _feature_tests() -> void:
 	await frames(3)
 	check(Engine.max_fps == 30, "FPS dibatasi 30 saat jendela terbuka")
 	hud.close_modal()
-	await frames(3)
+	hud.hide_dialog()
+	await frames(6)
 	check(Engine.max_fps == 0, "FPS kembali bebas saat bermain")

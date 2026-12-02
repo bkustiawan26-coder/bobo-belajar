@@ -1,5 +1,7 @@
 # Saran fitur dan optimasi — BOBO Belajar 3D
 
+Status: semua saran dikerjakan di 1.1.0 (lihat RELEASE_NOTES.md). Catatan: skala render Hemat sudah 0,7 sejak 1.0.0.
+
 Urutan = prioritas (dampak ke anak ÷ usaha).
 
 ## UI/UX lanjutan

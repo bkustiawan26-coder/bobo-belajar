@@ -5,6 +5,11 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      so_run_id:
+        description: "Pakai libgodot_android.so dari run sebelumnya (kosongkan untuk build ulang)"
+        required: false
+        default: ""
   push:
     branches: ["3d/**"]
     paths:
@@ -33,7 +38,7 @@ jobs:
 
   build:
     needs: key
-    if: needs.key.outputs.exists != 'yes'
+    if: needs.key.outputs.exists != 'yes' && (github.event.inputs.so_run_id || '') == ''
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -94,6 +99,7 @@ jobs:
 
   aar:
     needs: [key, build]
+    if: always() && needs.key.result == 'success' && needs.key.outputs.exists != 'yes' && (needs.build.result == 'success' || (github.event.inputs.so_run_id || '') != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -106,10 +112,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install scons==4.8.1
       - uses: actions/download-artifact@v4
         with:
           pattern: so-*
           path: so
+          run-id: ${{ github.event.inputs.so_run_id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Rakit AAR
         run: |
           for d in so/so-*; do abi=${d#so/so-}; mkdir -p godot/platform/android/java/lib/libs/release/$abi; cp $d/* godot/platform/android/java/lib/libs/release/$abi/; done
