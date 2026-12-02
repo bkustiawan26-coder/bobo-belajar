@@ -581,6 +581,7 @@ class LocalEngine {
             note['question_id'] = ev['question_id'];
             note['correct'] = r['correct'];
             note['stage'] = ev['stage'];
+            note['topic_id'] = r['topic_id'];
           case 'lesson_completed':
             final l = _lessonForChild(c, _i(ev['lesson_id']));
             if (l != null) {
@@ -632,6 +633,15 @@ class LocalEngine {
             note['kind'] = ev['kind'];
             note['key'] = ev['key'];
             note['title'] = ev['title'];
+          case 'hijaiyah' || 'minigame' || 'story' || 'peraga' || 'benchmark' || 'room':
+            for (final k in ['mode', 'score', 'total', 'game', 'seconds', 'key', 'title', 'kind', 'topic_id', 'model', 'slot', 'item', 'stopped']) {
+              if (ev.containsKey(k)) {
+                note[k] = ev[k];
+              }
+            }
+            if (type == 'benchmark') {
+              note['results'] = [for (final r in _jl(ev['results']).take(3)) {for (final k in ['profile', 'title', 'outdoor_avg', 'outdoor_min', 'room_avg', 'room_min']) k: _j(r)[k]}];
+            }
           default:
             for (final k in ['topic_id', 'building', 'stage', 'success', 'reason', 'grounded']) {
               if (ev.containsKey(k)) {
@@ -679,7 +689,80 @@ class LocalEngine {
     final answers = evs.where((e) => e['type'] == 'answer' && e['rejected'] != true).toList();
     final badges = (profile['badges'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
     final xp = _i(profile['xp'] ?? 0);
+    final chrono = evs.reversed.toList();
+    final perBuilding = <String, int>{};
+    String? curB;
+    DateTime? curAt;
+    for (final e in chrono) {
+      final at = DateTime.tryParse((e['at'] as String?) ?? '');
+      if (at == null) {
+        continue;
+      }
+      final t = e['type'];
+      if (curB != null && curAt != null && (t == 'enter' || t == 'session' || t == 'session_start' || t == 'exit' || t == 'finish')) {
+        final secs = at.difference(curAt).inSeconds;
+        if (secs > 0 && secs < 3 * 3600) {
+          perBuilding[curB] = (perBuilding[curB] ?? 0) + secs;
+        }
+        curB = null;
+        curAt = null;
+      }
+      if (t == 'enter' && e['building'] is String) {
+        curB = e['building'] as String;
+        curAt = at;
+      }
+    }
+    final wrongByTopic = <int, int>{};
+    final totalByTopic = <int, int>{};
+    for (final a in answers) {
+      final tid = _i(a['topic_id'] ?? 0);
+      if (tid == 0) {
+        continue;
+      }
+      totalByTopic[tid] = (totalByTopic[tid] ?? 0) + 1;
+      if (a['correct'] != true) {
+        wrongByTopic[tid] = (wrongByTopic[tid] ?? 0) + 1;
+      }
+    }
+    final hard = wrongByTopic.entries.where((x) => x.value >= 2).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final passedIds = results.where((r) => r['passed'] == true).map((r) => _i(r['topic_id'])).toSet();
+    Json? next;
+    for (final h in hard) {
+      if (!passedIds.contains(h.key)) {
+        next = {'topic_id': h.key, 'topic': content.topicTitle(h.key), 'reason': 'sering salah, ulangi bersama'};
+        break;
+      }
+    }
+    if (next == null) {
+      final allowed = allowedTopicIds(_grade(c));
+      for (final r in results) {
+        final tid = _i(r['topic_id']);
+        if (r['passed'] == true) {
+          for (final cand in content.topicsAfter(tid)) {
+            if (allowed.contains(cand) && !passedIds.contains(cand)) {
+              next = {'topic_id': cand, 'topic': content.topicTitle(cand), 'reason': 'lanjutan dari topik yang sudah tuntas'};
+              break;
+            }
+          }
+        }
+        if (next != null) {
+          break;
+        }
+      }
+    }
+    Json lastOf(String type) => evs.firstWhere((e) => e['type'] == type, orElse: () => <String, dynamic>{});
+    final hij = evs.where((e) => e['type'] == 'hijaiyah').toList();
+    final games = evs.where((e) => e['type'] == 'minigame' && e['stopped'] != true).toList();
+    final stories = evs.where((e) => e['type'] == 'story').map((e) => e['title']).toSet().toList();
+    final bench = lastOf('benchmark');
     return {
+      'buildings': [for (final b in (perBuilding.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))) {'building': b.key, 'seconds': b.value}],
+      'hard_topics': [for (final h in hard.take(5)) {'topic_id': h.key, 'topic': content.topicTitle(h.key), 'wrong': h.value, 'total': totalByTopic[h.key] ?? h.value}],
+      'next_topic': next,
+      'hijaiyah': {'plays': hij.length, 'best': hij.isEmpty ? 0 : hij.map((e) => _i(e['score'] ?? 0)).reduce(max), 'seen': ((profile['hijaiyah_seen'] as List?) ?? const []).length},
+      'minigames': {'plays': games.length, 'best': {for (final g in games) g['game'] as String? ?? '': games.where((x) => x['game'] == g['game']).map((x) => _i(x['score'] ?? 0)).reduce(max)}},
+      'stories': stories,
+      'benchmark': bench.isEmpty ? null : {'model': bench['model'], 'results': bench['results'], 'at': bench['at']},
       'seconds_total': _i(wp['seconds'] ?? 0), 'seconds_today': _i(days[today] ?? 0), 'seconds_week': week, 'sessions': _i(wp['sessions'] ?? 0),
       'lessons_passed': results.where((r) => r['passed'] == true).length, 'answers': answers.length, 'answers_correct': answers.where((e) => e['correct'] == true).length,
       'results': [for (final r in results.take(10)) {'topic': r['topic'], 'best_score': r['best_score'], 'last_score': r['last_score'], 'passed': r['passed'], 'attempts': r['attempts'], 'at': r['at']}],

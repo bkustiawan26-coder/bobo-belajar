@@ -180,6 +180,24 @@ class Content {
 
   String topicTitle(int topicId) => (topicById[topicId]?['title'] as String?) ?? '';
 
+  List<int> topicsAfter(int topicId) {
+    final s = subjectOfTopic(topicId);
+    if (s == null) {
+      return const [];
+    }
+    final ordered = <int>[];
+    for (final c in chaptersOfSubject(_int(s['id']))) {
+      for (final t in _topicsByChapter[_int(c['id'])] ?? const <Map<String, dynamic>>[]) {
+        ordered.add(_int(t['id']));
+      }
+    }
+    final i = ordered.indexOf(topicId);
+    if (i < 0) {
+      return const [];
+    }
+    return [for (final t in ordered.skip(i + 1)) if (_withContent.contains(t)) t];
+  }
+
   List<Map<String, dynamic>> subjectsOfGrade(int grade) => List.of(_subjectsByGrade[grade] ?? const []);
 
   List<Map<String, dynamic>> chaptersOfSubject(int subjectId) => List.of(_chaptersBySubject[subjectId] ?? const []);

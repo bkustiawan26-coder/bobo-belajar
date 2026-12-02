@@ -255,6 +255,7 @@ func exit_building(key: String) -> void:
 	if arena and arena.active:
 		arena.finish(true)
 	current_building = ""
+	Bridge.send("exit", {"building": key})
 	campus.show_outdoor(true)
 	player.set_zoom(4.2)
 	for k in campus.interiors:

@@ -129,4 +129,38 @@ void main() {
     expect((await e.store.load('world_events')).values.where((d) => d['child_id'] == child), isEmpty);
     expect((await e.store.load('world_profiles')).values.where((d) => d['child_id'] == child), isEmpty);
   });
+
+  test('laporan orang tua dunia 3D: waktu per gedung, topik sering salah, kegiatan lain', () async {
+    final (e, child) = await setup();
+    final ctx = m(await e.student(child, 'GET', '/student/world/context'));
+    final topic = [for (final s in (ctx['subjects'] as List).map(m)) ...(s['topics'] as List).map(m)].firstWhere((t) => m(t['unit']).isNotEmpty && (m(t['unit'])['questions'] as List).length >= 2);
+    final qs = (m(topic['unit'])['questions'] as List).map(m).toList();
+    final wrong = {'index': 99, 'indices': [99], 'text': 'zzz-salah'};
+    final events = [
+      {'id': 'r1', 'contract': 1, 'type': 'enter', 'building': 'math', 'at': '2026-12-01T03:00:00Z'},
+      {'id': 'r2', 'contract': 1, 'type': 'answer', 'question_id': qs[0]['id'], 'response': wrong, 'stage': 'practice', 'at': '2026-12-01T03:01:00Z'},
+      {'id': 'r3', 'contract': 1, 'type': 'answer', 'question_id': qs[1]['id'], 'response': wrong, 'stage': 'practice', 'at': '2026-12-01T03:02:00Z'},
+      {'id': 'r4', 'contract': 1, 'type': 'enter', 'building': 'mengaji', 'at': '2026-12-01T03:10:00Z'},
+      {'id': 'r5', 'contract': 1, 'type': 'hijaiyah', 'mode': 'tebak_bunyi', 'score': 6, 'total': 8, 'at': '2026-12-01T03:12:00Z'},
+      {'id': 'r6', 'contract': 1, 'type': 'enter', 'building': 'arena', 'at': '2026-12-01T03:15:00Z'},
+      {'id': 'r7', 'contract': 1, 'type': 'minigame', 'game': 'hitung', 'score': 7, 'total': 8, 'seconds': 90, 'stopped': false, 'at': '2026-12-01T03:17:00Z'},
+      {'id': 'r8', 'contract': 1, 'type': 'story', 'key': 'jujur', 'title': 'Dompet di Taman', 'at': '2026-12-01T03:18:00Z'},
+      {'id': 'r9', 'contract': 1, 'type': 'benchmark', 'model': 'HP Uji', 'results': [{'profile': 'high', 'title': 'Tinggi', 'outdoor_avg': 48.0, 'outdoor_min': 30.0, 'room_avg': 58.0, 'room_min': 50.0}], 'at': '2026-12-01T03:19:00Z'},
+      {'id': 'r10', 'contract': 1, 'type': 'session', 'seconds': 1200, 'at': '2026-12-01T03:20:00Z'},
+    ];
+    final r = m(await e.student(child, 'POST', '/student/world/events', body: {'events': events}));
+    expect(r['rejected'], 0);
+    final s = m(await e.parent('GET', '/parent/children/$child/world'));
+    final buildings = (s['buildings'] as List).map(m).toList();
+    expect(buildings.firstWhere((b) => b['building'] == 'math')['seconds'], 600);
+    expect(buildings.firstWhere((b) => b['building'] == 'mengaji')['seconds'], 300);
+    final hard = (s['hard_topics'] as List).map(m).toList();
+    expect(hard.length, 1);
+    expect(hard.first['wrong'], 2);
+    expect(m(s['next_topic'])['topic_id'], hard.first['topic_id']);
+    expect(m(s['hijaiyah'])['best'], 6);
+    expect(m(s['minigames'])['plays'], 1);
+    expect(s['stories'], ['Dompet di Taman']);
+    expect((m(s['benchmark'])['results'] as List).length, 1);
+  });
 }

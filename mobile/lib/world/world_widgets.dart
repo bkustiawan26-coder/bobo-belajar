@@ -100,6 +100,69 @@ class WorldInsights extends StatelessWidget {
     return '${m ~/ 60} jam ${m % 60} menit';
   }
 
+  static const buildingNames = {
+    'math': 'Gedung Matematika', 'science': 'Laboratorium Sains', 'language': 'Pusat Bahasa', 'social': 'Balai IPS dan Pancasila',
+    'library': 'Perpustakaan Digital', 'hall': 'Aula Prestasi', 'mengaji': 'Ruang Mengaji', 'room': 'Pojok Saya', 'arena': 'Lapangan Mini-game', 'plaza': 'Alun-alun',
+  };
+
+  static const gameNames = {'hitung': 'Lompat Berhitung', 'pecahan': 'Pecahan Senilai', 'huruf': 'Cari Huruf'};
+
+  Widget _head(String t) => Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)));
+
+  Widget _line(String t, {Color color = const Color(0xFF1F2937)}) => Padding(padding: const EdgeInsets.only(bottom: 3), child: Text(t, style: TextStyle(fontSize: 13.5, height: 1.4, color: color)));
+
+  List<Widget> _report() {
+    final out = <Widget>[];
+    final buildings = (data['buildings'] as List? ?? const []).cast<Map>();
+    if (buildings.isNotEmpty) {
+      out.add(_head('Waktu per gedung'));
+      for (final b in buildings.take(6)) {
+        out.add(_line('${buildingNames[b['building']] ?? b['building']}: ${_dur((b['seconds'] as num? ?? 0).toInt())}'));
+      }
+    }
+    final hard = (data['hard_topics'] as List? ?? const []).cast<Map>();
+    if (hard.isNotEmpty) {
+      out.add(_head('Topik yang sering salah'));
+      for (final h in hard) {
+        out.add(_line('${h['topic']}: salah ${h['wrong']} dari ${h['total']} jawaban', color: const Color(0xFFB45309)));
+      }
+    }
+    final next = data['next_topic'];
+    if (next is Map && (next['topic'] ?? '') != '') {
+      out.add(_head('Saran topik berikutnya'));
+      out.add(_line('${next['topic']} (${next['reason']})', color: const Color(0xFF1D4ED8)));
+    }
+    final extras = <String>[];
+    final hij = data['hijaiyah'];
+    if (hij is Map && ((hij['plays'] as num? ?? 0) > 0 || (hij['seen'] as num? ?? 0) > 0)) {
+      extras.add('Ruang Mengaji: ${hij['seen']} dari 29 huruf didengar, ${hij['plays']} permainan, skor terbaik ${hij['best']}');
+    }
+    final mg = data['minigames'];
+    if (mg is Map && (mg['plays'] as num? ?? 0) > 0) {
+      final best = (mg['best'] as Map? ?? const {}).entries.map((e) => '${gameNames[e.key] ?? e.key} ${e.value}').join(', ');
+      extras.add('Mini-game: ${mg['plays']} kali main${best.isEmpty ? '' : ' (skor terbaik: $best)'}');
+    }
+    final stories = (data['stories'] as List? ?? const []);
+    if (stories.isNotEmpty) {
+      extras.add('Cerita selesai dibaca: ${stories.join(', ')}');
+    }
+    if (extras.isNotEmpty) {
+      out.add(_head('Kegiatan lain'));
+      out.addAll(extras.map(_line));
+    }
+    final bench = data['benchmark'];
+    if (bench is Map) {
+      final rs = (bench['results'] as List? ?? const []).cast<Map>();
+      if (rs.isNotEmpty) {
+        out.add(_head('Uji performa HP${bench['model'] != null ? ' (${bench['model']})' : ''}'));
+        for (final r in rs) {
+          out.add(_line('${r['title']}: halaman ${(r['outdoor_avg'] as num? ?? 0).round()} FPS · kelas ${(r['room_avg'] as num? ?? 0).round()} FPS', color: Palette.muted));
+        }
+      }
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final results = (data['results'] as List? ?? const []).cast<Map>();
@@ -116,6 +179,7 @@ class WorldInsights extends StatelessWidget {
       Text('Pelajaran tuntas di dunia 3D: ${data['lessons_passed']} · Jawaban: $correct benar dari $answers', style: const TextStyle(fontSize: 14, height: 1.5)),
       const SizedBox(height: 4),
       Text('Penghargaan permainan (terpisah dari nilai): Level ${data['level']} · ${data['xp']} XP · $badges lencana', style: const TextStyle(fontSize: 13, color: Palette.muted, height: 1.5)),
+      ..._report(),
       if (results.isNotEmpty) ...[
         const SizedBox(height: 10),
         const Text('Hasil asesmen unit terbaru', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
