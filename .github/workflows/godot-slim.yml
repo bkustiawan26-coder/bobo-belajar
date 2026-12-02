@@ -1,0 +1,112 @@
+name: Godot slim template
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["3d/**"]
+    paths:
+      - "tools/godot-slim/**"
+      - ".github/workflows/godot-slim.yml"
+
+env:
+  GODOT_REF: 4.4.1-stable
+  NDK_VERSION: 23.2.8568313
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    outputs:
+      hash: ${{ steps.h.outputs.hash }}
+      exists: ${{ steps.h.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: h
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=$(cat tools/godot-slim/profile.txt tools/godot-slim/deps.py .github/workflows/godot-slim.yml | sha256sum | cut -c1-12)
+          echo "hash=$H" >> $GITHUB_OUTPUT
+          if gh release view godot-lib-slim --json assets --jq '.assets[].name' 2>/dev/null | grep -q "godot-lib-4.4.1-slim-$H.aar"; then echo "exists=yes" >> $GITHUB_OUTPUT; else echo "exists=no" >> $GITHUB_OUTPUT; fi
+
+  build:
+    needs: key
+    if: needs.key.outputs.exists != 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: arm64
+            abi: arm64-v8a
+          - arch: arm32
+            abi: armeabi-v7a
+          - arch: x86_64
+            abi: x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_REF }}
+          path: godot
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: NDK dan SCons
+        run: |
+          pip install scons==4.8.1
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+      - name: Build libgodot_android.so
+        working-directory: godot
+        run: |
+          OPTS=$(grep -v '^\s*$' ../tools/godot-slim/profile.txt | tr '\n' ' ')
+          scons platform=android target=template_release arch=${{ matrix.arch }} $OPTS -j$(nproc)
+          ls -la platform/android/java/lib/libs/release/${{ matrix.abi }}/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: so-${{ matrix.abi }}
+          path: godot/platform/android/java/lib/libs/release/${{ matrix.abi }}/
+
+  aar:
+    needs: [key, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: godotengine/godot
+          ref: ${{ env.GODOT_REF }}
+          path: godot
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: so-*
+          path: so
+      - name: Rakit AAR
+        run: |
+          for d in so/so-*; do abi=${d#so/so-}; mkdir -p godot/platform/android/java/lib/libs/release/$abi; cp $d/* godot/platform/android/java/lib/libs/release/$abi/; done
+          ls -laR godot/platform/android/java/lib/libs/release
+          cd godot/platform/android/java
+          ./gradlew generateGodotTemplates --no-daemon
+          ls -la ../../../bin
+      - name: Terbitkan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=${{ needs.key.outputs.hash }}
+          python3 tools/godot-slim/deps.py godot godot-lib-4.4.1-slim-$H.deps.txt
+          cp godot/bin/godot-lib.template_release.aar godot-lib-4.4.1-slim-$H.aar
+          ls -la godot-lib-4.4.1-slim-$H.*
+          gh release view godot-lib-slim >/dev/null 2>&1 || gh release create godot-lib-slim --title "Godot 4.4.1 template ramping" --notes "godot-lib AAR tanpa modul yang tidak dipakai BOBO Belajar 3D. Dibuat oleh workflow godot-slim." --prerelease
+          gh release upload godot-lib-slim godot-lib-4.4.1-slim-$H.aar godot-lib-4.4.1-slim-$H.deps.txt --clobber

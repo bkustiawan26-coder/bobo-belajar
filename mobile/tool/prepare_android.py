@@ -108,7 +108,20 @@ if world_pck.exists():
     if kts.exists():
         g = kts.read_text(encoding="utf-8")
         g = g.replace('applicationId = "id.bobo.bobo_belajar"', 'applicationId = "id.bobo.bobo_belajar3d"')
-        if "org.godotengine:godot" not in g:
+        aar = os.environ.get("GODOT_AAR", "")
+        if aar and pathlib.Path(aar).exists() and "godot-lib.aar" not in g:
+            libs = app_dir / "libs"
+            libs.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(aar, libs / "godot-lib.aar")
+            deps = ['    implementation(files("libs/godot-lib.aar"))']
+            deps_file = os.environ.get("GODOT_AAR_DEPS", "")
+            if deps_file and pathlib.Path(deps_file).exists():
+                for line in pathlib.Path(deps_file).read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        deps.append('    implementation("' + line.strip() + '")')
+            g = g.rstrip() + "\n\ndependencies {\n" + "\n".join(deps) + "\n}\n"
+            print(f"godot-lib ramping dipakai: {aar}")
+        elif "org.godotengine:godot" not in g and "godot-lib.aar" not in g:
             g = g.rstrip() + '\n\ndependencies {\n    implementation("org.godotengine:godot:' + os.environ.get("GODOT_LIB", "4.4.1.stable") + '")\n}\n'
         if "useLegacyPackaging" not in g:
             g = g.replace("android {", 'android {\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n', 1)

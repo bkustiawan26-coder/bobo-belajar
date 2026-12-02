@@ -117,6 +117,20 @@ jobs:
         with:
           name: world-pack
           path: world/build
+      - name: Godot lib ramping
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=$(cat tools/godot-slim/profile.txt tools/godot-slim/deps.py .github/workflows/godot-slim.yml | sha256sum | cut -c1-12)
+          mkdir -p godot-slim
+          if gh release download godot-lib-slim -p "godot-lib-4.4.1-slim-$H.*" -D godot-slim 2>/dev/null; then
+            echo "GODOT_AAR=$GITHUB_WORKSPACE/godot-slim/godot-lib-4.4.1-slim-$H.aar" >> $GITHUB_ENV
+            echo "GODOT_AAR_DEPS=$GITHUB_WORKSPACE/godot-slim/godot-lib-4.4.1-slim-$H.deps.txt" >> $GITHUB_ENV
+            ls -la godot-slim
+          else
+            echo "godot-lib ramping belum ada, pakai Maven"
+          fi
       - name: Generate Android platform files
         env:
           WORLD_PCK: ${{ github.workspace }}/world/build/world.pck
@@ -180,6 +194,20 @@ jobs:
         with:
           name: world-pack
           path: world/build
+      - name: Godot lib ramping
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          H=$(cat tools/godot-slim/profile.txt tools/godot-slim/deps.py .github/workflows/godot-slim.yml | sha256sum | cut -c1-12)
+          mkdir -p godot-slim
+          if gh release download godot-lib-slim -p "godot-lib-4.4.1-slim-$H.*" -D godot-slim 2>/dev/null; then
+            echo "GODOT_AAR=$GITHUB_WORKSPACE/godot-slim/godot-lib-4.4.1-slim-$H.aar" >> $GITHUB_ENV
+            echo "GODOT_AAR_DEPS=$GITHUB_WORKSPACE/godot-slim/godot-lib-4.4.1-slim-$H.deps.txt" >> $GITHUB_ENV
+            ls -la godot-slim
+          else
+            echo "godot-lib ramping belum ada, pakai Maven"
+          fi
       - name: Android + dunia 3D (debug, uji emulator)
         env:
           WORLD_PCK: ${{ github.workspace }}/world/build/world.pck
