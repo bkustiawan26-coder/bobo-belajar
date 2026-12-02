@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app_state.dart';
 import '../../core/api.dart';
+import '../../core/data_migrate.dart';
 import '../../core/models.dart';
 import '../../core/persona.dart';
 import '../../core/speech.dart';
@@ -761,6 +762,37 @@ class _ChildrenTabState extends State<_ChildrenTab> {
     }
   }
 
+  Future<void> _migrate() async {
+    final app = context.read<AppState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ambil data dari BOBO Belajar?'),
+        content: const Text('Semua profil dan riwayat belajar di BOBO Belajar 3D akan diganti dengan data dari aplikasi BOBO Belajar di HP ini. PIN orang tua tetap sama.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ambil data')),
+        ],
+      ),
+    );
+    if (ok != true) {
+      return;
+    }
+    try {
+      final r = await DataMigrate.fromOldApp((b) async => asMap(await app.parent('POST', '/parent/import', body: {'backup': b})));
+      if (r.ok) {
+        await app.loadChildren();
+      }
+      if (mounted) {
+        showToast(context, r.message);
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showToast(context, e.message);
+      }
+    }
+  }
+
   Future<void> _deleteAll() async {
     final app = context.read<AppState>();
     final confirm = TextEditingController();
@@ -865,6 +897,8 @@ class _ChildrenTabState extends State<_ChildrenTab> {
       SecondaryButton(label: 'Buat cadangan', icon: Icons.backup_outlined, onPressed: _export),
       const SizedBox(height: 10),
       SecondaryButton(label: 'Pulihkan dari cadangan', icon: Icons.restore_rounded, onPressed: _import),
+      const SizedBox(height: 10),
+      SecondaryButton(label: 'Ambil data dari BOBO Belajar', icon: Icons.move_down_rounded, onPressed: _migrate),
       const SizedBox(height: 10),
       SecondaryButton(label: 'Kunci Mode Orang Tua', icon: Icons.lock_outline_rounded, onPressed: () => app.lock()),
       const SizedBox(height: 10),
