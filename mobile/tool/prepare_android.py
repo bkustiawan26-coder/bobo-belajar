@@ -94,6 +94,12 @@ if world_pck.exists():
             '        <meta-data android:name="org.godotengine.plugin.v2.BoboBridge" android:value="id.bobo.bobo_belajar.BoboBridge" />\n'
         )
         text = text.replace("    </application>", activity + "    </application>", 1)
+    if 'android:name="id.bobo.bobo_belajar"/>' not in text:
+        old_app = '        <package android:name="id.bobo.bobo_belajar"/>\n'
+        if "<queries>" in text:
+            text = text.replace("<queries>\n", "<queries>\n" + old_app, 1)
+        else:
+            text = text.replace("</manifest>", "    <queries>\n" + old_app + "    </queries>\n</manifest>", 1)
     if "glEsVersion" not in text:
         text = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-feature android:glEsVersion="0x00030000" android:required="true"/>', text, count=1)
     manifest.write_text(text, encoding="utf-8")

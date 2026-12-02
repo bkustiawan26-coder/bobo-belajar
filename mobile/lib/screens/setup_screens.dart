@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../core/api.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import '../widgets/migrate_card.dart';
 import 'privacy_screen.dart';
 
 class SetupScreen extends StatefulWidget {
@@ -82,6 +83,14 @@ class _SetupScreenState extends State<SetupScreen> {
       const SizedBox(height: 8),
       const Text('Teman belajar untuk anak Kelas 1–9. Semua materi, latihan, dan data belajar tersimpan di HP ini saja, tanpa akun dan tanpa internet.', style: TextStyle(fontSize: 15, color: Palette.muted, height: 1.5)),
       const SizedBox(height: 20),
+      MigrateCard(
+        importer: (b) => context.read<AppState>().engine.importBackup(b),
+        onDone: (r) async {
+          if (r.ok && context.mounted) {
+            await context.read<AppState>().loadChildren();
+          }
+        },
+      ),
       const AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _Point(icon: Icons.phone_android_rounded, text: 'Data anak tidak dikirim ke server mana pun.'),

@@ -1,6 +1,8 @@
 package id.bobo.bobo_belajar
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -8,8 +10,15 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        const val OLD_PACKAGE = "id.bobo.bobo_belajar"
+        const val ACTION_EXPORT = "id.bobo.action.EXPORT_DATA"
+    }
+
     private val requestWorld = 4104
+    private val requestMigrate = 4105
     private var pending: MethodChannel.Result? = null
+    private var pendingMigrate: MethodChannel.Result? = null
     private val io = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -28,6 +37,43 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "id.bobo/migrate").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "installed" -> result.success(oldAppInstalled())
+                "request" -> requestOldData(result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun oldAppInstalled(): Boolean = try {
+        packageManager.getPackageInfo(OLD_PACKAGE, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    private fun requestOldData(result: MethodChannel.Result) {
+        if (pendingMigrate != null) {
+            result.error("busy", "Pemindahan data sedang berjalan.", null)
+            return
+        }
+        if (!oldAppInstalled()) {
+            result.error("not_installed", "BOBO Belajar tidak terpasang.", null)
+            return
+        }
+        val intent = Intent(ACTION_EXPORT).setPackage(OLD_PACKAGE)
+        if (intent.resolveActivity(packageManager) == null) {
+            result.error("old_version", "BOBO Belajar perlu diperbarui.", null)
+            return
+        }
+        pendingMigrate = result
+        try {
+            startActivityForResult(intent, requestMigrate)
+        } catch (e: ActivityNotFoundException) {
+            pendingMigrate = null
+            result.error("old_version", "BOBO Belajar perlu diperbarui.", null)
         }
     }
 
@@ -60,6 +106,24 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == requestMigrate) {
+            val r = pendingMigrate
+            pendingMigrate = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                r?.success(null)
+                return
+            }
+            io.execute {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    runOnUiThread { r?.success(text) }
+                } catch (e: Exception) {
+                    runOnUiThread { r?.error("read_failed", e.message, null) }
+                }
+            }
+            return
+        }
         if (requestCode == requestWorld) {
             pending?.success(mapOf("summary" to (data?.getStringExtra(WorldActivity.EXTRA_SUMMARY) ?: ""), "ok" to (resultCode == RESULT_OK)))
             pending = null
